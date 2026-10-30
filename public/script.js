@@ -27,7 +27,9 @@ async function api(path, options = {}) {
     showAuth();
   }
   if (!response.ok) {
-    throw new Error(data.error || "Something went wrong. Please try again.");
+    const error = new Error(data.error || "Something went wrong. Please try again.");
+    error.data = data;
+    throw error;
   }
   return data;
 }
@@ -111,7 +113,11 @@ $("login-form").addEventListener("submit", async (event) => {
     form.reset();
     startApp(user.username);
   } catch (err) {
-    setError(form, err.message);
+    const lockedUntil = err.data && err.data.locked_until;
+    const until = lockedUntil
+      ? ` Try again after ${new Date(lockedUntil).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`
+      : "";
+    setError(form, err.message + until);
   }
 });
 
@@ -170,7 +176,8 @@ $("logout-btn").addEventListener("click", async () => {
 
 async function startApp(username) {
   $("user-name").textContent = username;
-  $("user-avatar").textContent = username.charAt(0).toUpperCase();
+  $("profile-name").textContent = username;
+  $("user-avatar").textContent = $("profile-avatar").textContent = username.charAt(0).toUpperCase();
   $("loading").hidden = true;
   $("auth-view").hidden = true;
   $("app-view").hidden = false;
@@ -179,7 +186,7 @@ async function startApp(username) {
 }
 
 function showPanel(name) {
-  const panels = { welcome: $("welcome"), plan: $("plan-view"), editor: $("editor") };
+  const panels = { welcome: $("welcome"), plan: $("plan-view"), editor: $("editor"), profile: $("profile") };
   Object.entries(panels).forEach(([key, panel]) => (panel.hidden = key !== name));
   replayEnter(panels[name]);
 }
@@ -344,6 +351,44 @@ $("delete-btn").addEventListener("click", async () => {
     await loadPlans();
   } catch (err) {
     toast(err.message);
+  }
+});
+
+// ---------- Profile ----------
+
+const passwordForm = $("password-form");
+
+$("profile-btn").addEventListener("click", () => {
+  passwordForm.reset();
+  setError(passwordForm, "");
+  showPanel("profile");
+  passwordForm.current.focus();
+});
+
+$("profile-close-btn").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));
+
+passwordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  setError(form, "");
+  if (form.password.value !== form.confirm.value) {
+    setError(form, "New passwords do not match.");
+    return;
+  }
+  if (form.password.value === form.current.value) {
+    setError(form, "The new password must be different from the current one.");
+    return;
+  }
+  try {
+    await api("/api/change-password", {
+      method: "POST",
+      body: JSON.stringify({ current_password: form.current.value, new_password: form.password.value }),
+    });
+    form.reset();
+    toast("Password updated.");
+    currentPlan ? showPanel("plan") : showPanel("welcome");
+  } catch (err) {
+    setError(form, err.message);
   }
 });
 

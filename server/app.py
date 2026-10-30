@@ -23,6 +23,8 @@ CATEGORIES = {"fixed", "investment", "savings", "consumption", "buffer"}
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,30}$")
 MIN_PASSWORD = 8
 MAX_ITEMS = 50
+MAX_LOGIN_ATTEMPTS = 5
+LOCKOUT_HOURS = 24
 
 # The salary splits that used to be hard-coded in script.js; users can import them.
 SAMPLE_PLANS = {
@@ -60,14 +62,14 @@ app.teardown_appcontext(close_db)
 
 
 class ApiError(Exception):
-    def __init__(self, message, status=400):
+    def __init__(self, message, status=400, **extra):
         super().__init__(message)
-        self.message, self.status = message, status
+        self.message, self.status, self.extra = message, status, extra
 
 
 @app.errorhandler(ApiError)
 def handle_api_error(err):
-    return jsonify(error=err.message), err.status
+    return jsonify(error=err.message, **err.extra), err.status
 
 
 def login_required(view):
@@ -95,6 +97,19 @@ def taken_message(username):
     return f'The username "{username}" is already taken. Please choose another one.'
 
 
+def validate_new_password(password):
+    if len(password) < MIN_PASSWORD:
+        raise ApiError(f"Password must be at least {MIN_PASSWORD} characters.")
+
+
+def locked_error(locked_until):
+    return ApiError(
+        f"Too many failed login attempts. This account is locked for {LOCKOUT_HOURS} hours.",
+        423,
+        locked_until=locked_until.isoformat(),
+    )
+
+
 # ---------- Auth ----------
 
 @app.get("/api/username-available")
@@ -115,8 +130,7 @@ def register():
 
     if not USERNAME_RE.match(username):
         raise ApiError("Username must be 3-30 characters: letters, numbers, dot, dash or underscore.")
-    if len(password) < MIN_PASSWORD:
-        raise ApiError(f"Password must be at least {MIN_PASSWORD} characters.")
+    validate_new_password(password)
     if username_taken(username):
         raise ApiError(taken_message(username), 409)
 
@@ -138,12 +152,35 @@ def login():
     data = json_body()
     username = str(data.get("username", "")).strip()
     password = str(data.get("password", ""))
-    row = get_db().execute(
-        "SELECT id, username, password_hash FROM users WHERE lower(username) = lower(%s)", (username,)
+    db = get_db()
+    row = db.execute(
+        """SELECT id, username, password_hash, locked_until, locked_until > now() AS locked
+             FROM users WHERE lower(username) = lower(%s)""",
+        (username,),
     ).fetchone()
-    if row is None or not check_password_hash(row["password_hash"], password):
+    if row is None:
         raise ApiError("Invalid username or password.", 401)
+    # A lock expires on its own once locked_until has passed.
+    if row["locked"]:
+        raise locked_error(row["locked_until"])
 
+    if not check_password_hash(row["password_hash"], password):
+        # Count the failure; the attempt that reaches the limit locks the account and resets the counter.
+        result = db.execute(
+            """UPDATE users SET
+                 failed_attempts = CASE WHEN failed_attempts + 1 >= %(max)s THEN 0 ELSE failed_attempts + 1 END,
+                 locked_until = CASE WHEN failed_attempts + 1 >= %(max)s
+                                     THEN now() + %(hours)s * interval '1 hour' END
+               WHERE id = %(id)s
+               RETURNING failed_attempts, locked_until""",
+            {"max": MAX_LOGIN_ATTEMPTS, "hours": LOCKOUT_HOURS, "id": row["id"]},
+        ).fetchone()
+        if result["locked_until"] is not None:
+            raise locked_error(result["locked_until"])
+        left = MAX_LOGIN_ATTEMPTS - result["failed_attempts"]
+        raise ApiError(f"Invalid username or password. {left} attempt{'s' if left != 1 else ''} left.", 401)
+
+    db.execute("UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = %s", (row["id"],))
     session.clear()
     session["user_id"], session["username"] = row["id"], row["username"]
     return jsonify(username=row["username"])
@@ -160,6 +197,31 @@ def me():
     if "user_id" not in session:
         return jsonify(username=None)
     return jsonify(username=session["username"])
+
+
+@app.post("/api/change-password")
+@login_required
+def change_password():
+    data = json_body()
+    current = str(data.get("current_password", ""))
+    new = str(data.get("new_password", ""))
+
+    db = get_db()
+    row = db.execute("SELECT password_hash FROM users WHERE id = %s", (session["user_id"],)).fetchone()
+    if row is None:
+        session.clear()
+        raise ApiError("Please log in first.", 401)
+    if not check_password_hash(row["password_hash"], current):
+        raise ApiError("Your current password is incorrect.", 403)
+    validate_new_password(new)
+    if new == current:
+        raise ApiError("The new password must be different from the current one.")
+
+    db.execute(
+        "UPDATE users SET password_hash = %s, failed_attempts = 0, locked_until = NULL WHERE id = %s",
+        (generate_password_hash(new), session["user_id"]),
+    )
+    return jsonify(ok=True)
 
 
 # ---------- Plans (always scoped to the logged-in user) ----------

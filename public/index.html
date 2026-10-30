@@ -59,8 +59,10 @@
     <header class="topbar">
       <div class="brand"><span class="logo">₹</span> Salary Manager</div>
       <div class="user">
-        <span class="avatar" id="user-avatar"></span>
-        <span id="user-name"></span>
+        <button type="button" class="profile-btn" id="profile-btn" title="Profile" aria-label="Open profile">
+          <span class="avatar" id="user-avatar"></span>
+          <span id="user-name"></span>
+        </button>
         <button type="button" class="btn btn-ghost btn-sm" id="logout-btn">Log out</button>
       </div>
     </header>
@@ -140,6 +142,36 @@
             <h2>By bank</h2>
             <div class="summary" id="bank-summary"></div>
           </div>
+        </div>
+
+        <!-- Profile -->
+        <div id="profile" class="card profile" hidden>
+          <div class="profile-head">
+            <span class="avatar avatar-lg" id="profile-avatar"></span>
+            <div>
+              <p class="eyebrow">Profile</p>
+              <h1 id="profile-name"></h1>
+            </div>
+          </div>
+
+          <h2>Change password</h2>
+          <form id="password-form" class="stack profile-form" autocomplete="off">
+            <label>Current password
+              <input name="current" type="password" autocomplete="current-password" required>
+            </label>
+            <label>New password
+              <input name="password" type="password" autocomplete="new-password" minlength="8" required>
+              <span class="hint">At least 8 characters, different from your current password.</span>
+            </label>
+            <label>Confirm new password
+              <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
+            </label>
+            <p class="form-error" hidden></p>
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" id="profile-close-btn">Back</button>
+              <button type="submit" class="btn btn-primary">Update password</button>
+            </div>
+          </form>
         </div>
 
         <!-- Plan editor -->
