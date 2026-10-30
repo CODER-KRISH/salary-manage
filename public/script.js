@@ -121,27 +121,45 @@ $("login-form").addEventListener("submit", async (event) => {
   }
 });
 
-// Live username availability check while typing.
+const USERNAME_RULES = "3–30 characters: letters, numbers, dot, dash or underscore.";
+let currentUsername = "";
+
+function setHint(hint, text, state = "") {
+  hint.className = "hint" + (state ? " " + state : "");
+  hint.textContent = text;
+}
+
+// Live username availability check while typing (register form and profile rename).
+function watchUsername(input, hint, { allowOwnName = false } = {}) {
+  let timer;
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    const value = input.value.trim();
+    setHint(hint, USERNAME_RULES);
+    if (value.length < 3) return;
+    if (allowOwnName && value === currentUsername) {
+      setHint(hint, "This is already your username.", "bad");
+      return;
+    }
+    if (allowOwnName && value.toLowerCase() === currentUsername.toLowerCase()) {
+      setHint(hint, "Only the capitalisation changes.", "ok"); // the taken-check would match our own name
+      return;
+    }
+    timer = setTimeout(async () => {
+      try {
+        const result = await api("/api/username-available?username=" + encodeURIComponent(value));
+        if (input.value.trim() !== value) return; // user kept typing
+        setHint(hint, result.available ? `“${value}” is available.` : result.error, result.available ? "ok" : "bad");
+      } catch {
+        /* ignore; the server re-checks on submit */
+      }
+    }, 350);
+  });
+}
+
 const registerForm = $("register-form");
 const usernameHint = $("username-hint");
-let usernameTimer;
-registerForm.username.addEventListener("input", () => {
-  clearTimeout(usernameTimer);
-  const value = registerForm.username.value.trim();
-  usernameHint.className = "hint";
-  usernameHint.textContent = "3–30 characters: letters, numbers, dot, dash or underscore.";
-  if (value.length < 3) return;
-  usernameTimer = setTimeout(async () => {
-    try {
-      const result = await api("/api/username-available?username=" + encodeURIComponent(value));
-      if (registerForm.username.value.trim() !== value) return; // user kept typing
-      usernameHint.className = "hint " + (result.available ? "ok" : "bad");
-      usernameHint.textContent = result.available ? `“${value}” is available.` : result.error;
-    } catch {
-      /* ignore; the server re-checks on submit */
-    }
-  }, 350);
-});
+watchUsername(registerForm.username, usernameHint);
 
 registerForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -174,10 +192,15 @@ $("logout-btn").addEventListener("click", async () => {
 
 // ---------- App shell ----------
 
-async function startApp(username) {
+function setUsername(username) {
+  currentUsername = username;
   $("user-name").textContent = username;
   $("profile-name").textContent = username;
   $("user-avatar").textContent = $("profile-avatar").textContent = username.charAt(0).toUpperCase();
+}
+
+async function startApp(username) {
+  setUsername(username);
   $("loading").hidden = true;
   $("auth-view").hidden = true;
   $("app-view").hidden = false;
@@ -357,12 +380,36 @@ $("delete-btn").addEventListener("click", async () => {
 // ---------- Profile ----------
 
 const passwordForm = $("password-form");
+const usernameForm = $("username-form");
+const newUsernameHint = $("new-username-hint");
+watchUsername(usernameForm.username, newUsernameHint, { allowOwnName: true });
 
 $("profile-btn").addEventListener("click", () => {
-  passwordForm.reset();
-  setError(passwordForm, "");
+  [usernameForm, passwordForm].forEach((form) => {
+    form.reset();
+    setError(form, "");
+  });
+  setHint(newUsernameHint, USERNAME_RULES);
   showPanel("profile");
-  passwordForm.current.focus();
+  usernameForm.username.focus();
+});
+
+usernameForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  setError(form, "");
+  try {
+    const user = await api("/api/change-username", {
+      method: "POST",
+      body: JSON.stringify({ username: form.username.value.trim(), current_password: form.current.value }),
+    });
+    form.reset();
+    setHint(newUsernameHint, USERNAME_RULES);
+    setUsername(user.username);
+    toast(`Username changed to “${user.username}”. Use it the next time you log in.`);
+  } catch (err) {
+    setError(form, err.message);
+  }
 });
 
 $("profile-close-btn").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));

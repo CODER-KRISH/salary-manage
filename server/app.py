@@ -83,10 +83,13 @@ def session_valid():
     Changing the password bumps the version, which logs out every other device."""
     if "user_id" not in session:
         return False
-    row = get_db().execute("SELECT session_version FROM users WHERE id = %s", (session["user_id"],)).fetchone()
+    row = get_db().execute(
+        "SELECT username, session_version FROM users WHERE id = %s", (session["user_id"],)
+    ).fetchone()
     if row is None or row["session_version"] != session.get("session_version", 0):
         session.clear()
         return False
+    session["username"] = row["username"]  # picks up a username changed on another device
     return True
 
 
@@ -106,13 +109,24 @@ def json_body():
     return data
 
 
-def username_taken(username):
-    row = get_db().execute("SELECT 1 FROM users WHERE lower(username) = lower(%s)", (username,)).fetchone()
+def username_taken(username, except_user_id=None):
+    row = get_db().execute(
+        "SELECT 1 FROM users WHERE lower(username) = lower(%s) AND id IS DISTINCT FROM %s",
+        (username, except_user_id),
+    ).fetchone()
     return row is not None
 
 
 def taken_message(username):
     return f'The username "{username}" is already taken. Please choose another one.'
+
+
+def validate_new_username(username, except_user_id=None):
+    """Same rules for creating an account and for renaming one."""
+    if not USERNAME_RE.match(username):
+        raise ApiError("Username must be 3-30 characters: letters, numbers, dot, dash or underscore.")
+    if username_taken(username, except_user_id):
+        raise ApiError(taken_message(username), 409)
 
 
 def validate_new_password(password):
@@ -146,11 +160,8 @@ def register():
     username = str(data.get("username", "")).strip()
     password = str(data.get("password", ""))
 
-    if not USERNAME_RE.match(username):
-        raise ApiError("Username must be 3-30 characters: letters, numbers, dot, dash or underscore.")
+    validate_new_username(username)
     validate_new_password(password)
-    if username_taken(username):
-        raise ApiError(taken_message(username), 409)
 
     try:
         row = get_db().execute(
@@ -213,6 +224,30 @@ def me():
     if not session_valid():
         return jsonify(username=None)
     return jsonify(username=session["username"])
+
+
+@app.post("/api/change-username")
+@login_required
+def change_username():
+    data = json_body()
+    username = str(data.get("username", "")).strip()
+    password = str(data.get("current_password", ""))
+
+    db = get_db()
+    row = db.execute("SELECT username, password_hash FROM users WHERE id = %s", (session["user_id"],)).fetchone()
+    if not check_password_hash(row["password_hash"], password):
+        raise ApiError("Your current password is incorrect.", 403)
+    if username == row["username"]:
+        raise ApiError("That is already your username.")
+    # Excluding this user allows changing only the capitalisation, e.g. "krish" -> "Krish".
+    validate_new_username(username, except_user_id=session["user_id"])
+
+    try:
+        db.execute("UPDATE users SET username = %s WHERE id = %s", (username, session["user_id"]))
+    except errors.UniqueViolation:  # someone took the name in the meantime
+        raise ApiError(taken_message(username), 409)
+    session["username"] = username
+    return jsonify(username=username)
 
 
 @app.post("/api/change-password")

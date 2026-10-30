@@ -38,6 +38,7 @@ server/schema.sql  Tables: users, plans, plan_items (created automatically on st
 | GET | `/api/username-available?username=` | Live availability check |
 | POST | `/api/login`, `/api/logout` | Session login / logout. 5 wrong passwords lock the account for 24 hours (423) |
 | GET | `/api/me` | Current user |
+| POST | `/api/change-username` | Change username (same rules as registration, requires the current password) |
 | POST | `/api/change-password` | Change password (requires the current password) |
 | GET / POST | `/api/plans` | List / create the user's plans |
 | GET / PUT / DELETE | `/api/plans/<id>` | Read / update / delete one plan |

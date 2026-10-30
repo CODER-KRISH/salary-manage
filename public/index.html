@@ -154,6 +154,21 @@
             </div>
           </div>
 
+          <h2>Change username</h2>
+          <form id="username-form" class="stack profile-form" autocomplete="off">
+            <label>New username
+              <input name="username" autocomplete="username" minlength="3" maxlength="30" required>
+              <span class="hint" id="new-username-hint">3–30 characters: letters, numbers, dot, dash or underscore.</span>
+            </label>
+            <label>Current password
+              <input name="current" type="password" autocomplete="current-password" required>
+            </label>
+            <p class="form-error" hidden></p>
+            <div class="actions">
+              <button type="submit" class="btn btn-primary">Update username</button>
+            </div>
+          </form>
+
           <h2>Change password</h2>
           <form id="password-form" class="stack profile-form" autocomplete="off">
             <label>Current password
