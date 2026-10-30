@@ -59,9 +59,20 @@ let toastTimer;
 function toast(text) {
   const box = $("toast");
   box.textContent = text;
+  box.classList.remove("leaving");
   box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (box.hidden = true), 3500);
+  toastTimer = setTimeout(() => {
+    box.classList.add("leaving"); // fade out, then hide
+    toastTimer = setTimeout(() => (box.hidden = true), 250);
+  }, 3500);
+}
+
+// Restart the entrance animation, e.g. when switching between plans.
+function replayEnter(node) {
+  node.classList.remove("enter");
+  void node.offsetWidth;
+  node.classList.add("enter");
 }
 
 function groupBy(items, key) {
@@ -168,9 +179,9 @@ async function startApp(username) {
 }
 
 function showPanel(name) {
-  $("welcome").hidden = name !== "welcome";
-  $("plan-view").hidden = name !== "plan";
-  $("editor").hidden = name !== "editor";
+  const panels = { welcome: $("welcome"), plan: $("plan-view"), editor: $("editor") };
+  Object.entries(panels).forEach(([key, panel]) => (panel.hidden = key !== name));
+  replayEnter(panels[name]);
 }
 
 async function loadPlans() {
@@ -258,11 +269,11 @@ async function openPlan(id) {
 
 function renderTiles(container, totals, total, labelFor, colorFor) {
   container.replaceChildren();
-  Object.entries(totals).forEach(([key, amount]) => {
+  Object.entries(totals).forEach(([key, amount], index) => {
     container.append(
       el(
         "div",
-        { className: "tile", "--tile-color": colorFor(key) },
+        { className: "tile", "--tile-color": colorFor(key), "--i": index },
         el("div", { className: "name", textContent: labelFor(key) }),
         el("div", { className: "amount", textContent: formatINR(amount) }),
         el("div", { className: "pct", textContent: total ? ((amount / total) * 100).toFixed(1) + "%" : "0%" })
@@ -301,12 +312,12 @@ function renderPlan(plan) {
   // Detailed table
   const body = $("breakdown-body");
   body.replaceChildren();
-  items.forEach((item) => {
+  items.forEach((item, index) => {
     const cat = CATEGORIES[item.category];
     body.append(
       el(
         "tr",
-        {},
+        { "--i": index },
         el("td", { textContent: item.purpose }),
         el("td", {}, el("span", { className: "badge", style: { background: cat.color }, textContent: cat.label })),
         el("td", { textContent: item.bank || "—" }),
@@ -350,9 +361,12 @@ function addRow(item = { purpose: "", category: "consumption", bank: "", amount:
   row.querySelector("[name=bank]").value = item.bank;
   row.querySelector("[name=amount]").value = item.amount === "" ? "" : Number(item.amount).toLocaleString("en-IN");
   row.querySelector(".remove").addEventListener("click", () => {
-    row.remove();
-    if (!rowsBox.children.length) addRow();
-    updateEditorTotal();
+    row.classList.add("removing"); // let the fade-out play before removing
+    setTimeout(() => {
+      row.remove();
+      if (!rowsBox.children.length) addRow();
+      updateEditorTotal();
+    }, 180);
   });
   rowsBox.append(row);
   return row;
