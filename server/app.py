@@ -72,10 +72,28 @@ def handle_api_error(err):
     return jsonify(error=err.message, **err.extra), err.status
 
 
+def start_session(user):
+    session.clear()
+    session["user_id"], session["username"] = user["id"], user["username"]
+    session["session_version"] = user["session_version"]
+
+
+def session_valid():
+    """The login cookie is only valid while its session_version matches the user's.
+    Changing the password bumps the version, which logs out every other device."""
+    if "user_id" not in session:
+        return False
+    row = get_db().execute("SELECT session_version FROM users WHERE id = %s", (session["user_id"],)).fetchone()
+    if row is None or row["session_version"] != session.get("session_version", 0):
+        session.clear()
+        return False
+    return True
+
+
 def login_required(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
-        if "user_id" not in session:
+        if not session_valid():
             raise ApiError("Please log in first.", 401)
         return view(*args, **kwargs)
     return wrapper
@@ -136,14 +154,13 @@ def register():
 
     try:
         row = get_db().execute(
-            "INSERT INTO users (username, password_hash) VALUES (%s, %s) RETURNING id, username",
+            "INSERT INTO users (username, password_hash) VALUES (%s, %s) RETURNING id, username, session_version",
             (username, generate_password_hash(password)),
         ).fetchone()
     except errors.UniqueViolation:  # someone registered the same name in the meantime
         raise ApiError(taken_message(username), 409)
 
-    session.clear()
-    session["user_id"], session["username"] = row["id"], row["username"]
+    start_session(row)
     return jsonify(username=row["username"]), 201
 
 
@@ -154,7 +171,7 @@ def login():
     password = str(data.get("password", ""))
     db = get_db()
     row = db.execute(
-        """SELECT id, username, password_hash, locked_until, locked_until > now() AS locked
+        """SELECT id, username, password_hash, session_version, locked_until, locked_until > now() AS locked
              FROM users WHERE lower(username) = lower(%s)""",
         (username,),
     ).fetchone()
@@ -181,8 +198,7 @@ def login():
         raise ApiError(f"Invalid username or password. {left} attempt{'s' if left != 1 else ''} left.", 401)
 
     db.execute("UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = %s", (row["id"],))
-    session.clear()
-    session["user_id"], session["username"] = row["id"], row["username"]
+    start_session(row)
     return jsonify(username=row["username"])
 
 
@@ -194,7 +210,7 @@ def logout():
 
 @app.get("/api/me")
 def me():
-    if "user_id" not in session:
+    if not session_valid():
         return jsonify(username=None)
     return jsonify(username=session["username"])
 
@@ -217,10 +233,15 @@ def change_password():
     if new == current:
         raise ApiError("The new password must be different from the current one.")
 
-    db.execute(
-        "UPDATE users SET password_hash = %s, failed_attempts = 0, locked_until = NULL WHERE id = %s",
+    # Bumping session_version invalidates the login cookie on every other device;
+    # this device gets the new version so it stays logged in.
+    row = db.execute(
+        """UPDATE users SET password_hash = %s, failed_attempts = 0, locked_until = NULL,
+                            session_version = session_version + 1
+            WHERE id = %s RETURNING session_version""",
         (generate_password_hash(new), session["user_id"]),
-    )
+    ).fetchone()
+    session["session_version"] = row["session_version"]
     return jsonify(ok=True)
 
 

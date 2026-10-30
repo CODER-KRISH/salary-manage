@@ -385,7 +385,7 @@ passwordForm.addEventListener("submit", async (event) => {
       body: JSON.stringify({ current_password: form.current.value, new_password: form.password.value }),
     });
     form.reset();
-    toast("Password updated.");
+    toast("Password updated. Other devices have been logged out.");
     currentPlan ? showPanel("plan") : showPanel("welcome");
   } catch (err) {
     setError(form, err.message);
