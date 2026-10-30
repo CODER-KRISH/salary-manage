@@ -94,10 +94,28 @@ function showAuth() {
   $("auth-view").hidden = false;
 }
 
+function setSuccess(form, text) {
+  const box = form.querySelector(".form-success");
+  box.textContent = text || "";
+  box.hidden = !text;
+}
+
 function switchTab(name) {
+  document.querySelector(".tabs").hidden = name === "reset";
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
   $("login-form").hidden = name !== "login";
   $("register-form").hidden = name !== "register";
+  $("reset-form").hidden = name !== "reset";
+  setSuccess($("login-form"), "");
+}
+
+// Show a message on the login screen (after a password reset or an email link).
+function loginMessage(text, ok = true) {
+  switchTab("login");
+  showAuth();
+  const form = $("login-form");
+  setSuccess(form, ok ? text : "");
+  setError(form, ok ? "" : text);
 }
 
 document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
@@ -176,6 +194,7 @@ registerForm.addEventListener("submit", async (event) => {
       body: JSON.stringify({
         first_name: form.first_name.value,
         last_name: form.last_name.value,
+        email: form.email.value,
         username: form.username.value,
         password: form.password.value,
       }),
@@ -384,6 +403,9 @@ $("delete-btn").addEventListener("click", async () => {
 
 // ---------- Profile ----------
 
+const nameDialog = $("name-dialog");
+const emailDialog = $("email-dialog");
+const forgotDialog = $("forgot-dialog");
 const usernameDialog = $("username-dialog");
 const passwordDialog = $("password-dialog");
 const usernameForm = $("username-form");
@@ -412,23 +434,53 @@ function renderProfile(user) {
   $("pd-first").textContent = user.first_name || "Not set";
   $("pd-last").textContent = user.last_name || "Not set";
   $("pd-username").textContent = user.username;
+  $("pd-email").textContent = user.email || "Not set";
+  const status = $("pd-email-status");
+  status.textContent = !user.email ? "" : user.email_verified ? "✓ Confirmed" : "Not confirmed";
+  status.className = "status " + (user.email_verified ? "ok" : "warn");
+  status.hidden = !user.email;
+  profileUser = user;
+  renderEmailNotice(user);
   $("pd-created").textContent = new Date(user.created_at).toLocaleDateString("en-IN", { dateStyle: "long" });
   $("pd-plans").textContent = user.plan_count;
 }
 
+let profileUser = null;
+
+function renderEmailNotice(user) {
+  const notice = $("email-notice");
+  const button = $("email-notice-btn");
+  notice.hidden = Boolean(user.email && user.email_verified);
+  if (!user.email) {
+    $("email-notice-text").textContent = "Add an email address so you can reset your password if you ever forget it.";
+    button.textContent = "Add email";
+  } else if (!user.email_verified) {
+    $("email-notice-text").textContent = `Confirm your email: we sent a link to ${user.email}. Only a confirmed email can reset your password.`;
+    button.textContent = "Resend email";
+  }
+}
+
+$("email-notice-btn").addEventListener("click", async () => {
+  if (!profileUser || !profileUser.email) {
+    openDialog(emailDialog);
+    return;
+  }
+  try {
+    await api("/api/resend-verification", { method: "POST" });
+    toast(`Confirmation email sent to ${profileUser.email}.`);
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
 $("profile-btn").addEventListener("click", openProfile);
 $("profile-close-btn").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));
 
-function setSuccess(form, text) {
-  const box = form.querySelector(".form-success");
-  box.textContent = text || "";
-  box.hidden = !text;
-}
-
 // Reset a popup to its empty state and open it.
-function openDialog(dialog) {
+function openDialog(dialog, prefill) {
   const form = dialog.querySelector("form");
   form.reset();
+  if (prefill) prefill(form);
   setError(form, "");
   setSuccess(form, "");
   form.querySelector(".fields").disabled = false;
@@ -436,7 +488,9 @@ function openDialog(dialog) {
   form.querySelector(".actions [data-close]").textContent = "Cancel";
   setHint(newUsernameHint, USERNAME_RULES);
   dialog.showModal();
-  form.querySelector("input").focus();
+  const first = form.querySelector("input");
+  first.focus();
+  first.select();
 }
 
 // After a successful change: show the message, lock the fields, offer only "Close".
@@ -450,10 +504,20 @@ function showDialogSuccess(form, text) {
   close.focus();
 }
 
+$("open-name-btn").addEventListener("click", () =>
+  openDialog(nameDialog, (form) => {
+    form.first_name.value = (profileUser && profileUser.first_name) || "";
+    form.last_name.value = (profileUser && profileUser.last_name) || "";
+  })
+);
+$("open-email-btn").addEventListener("click", () => openDialog(emailDialog));
 $("open-username-btn").addEventListener("click", () => openDialog(usernameDialog));
+$("forgot-btn").addEventListener("click", () =>
+  openDialog(forgotDialog, (form) => (form.login.value = $("login-form").username.value.trim()))
+);
 $("open-password-btn").addEventListener("click", () => openDialog(passwordDialog));
 
-[usernameDialog, passwordDialog].forEach((dialog) => {
+[nameDialog, emailDialog, forgotDialog, usernameDialog, passwordDialog].forEach((dialog) => {
   dialog.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
   // Clicking the dimmed backdrop (outside the box) closes the popup.
   dialog.addEventListener("click", (event) => {
@@ -474,6 +538,88 @@ async function submitDialog(form, request, successText) {
   } finally {
     submit.disabled = false;
   }
+}
+
+$("name-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.target;
+  submitDialog(
+    form,
+    () =>
+      api("/api/update-name", {
+        method: "POST",
+        body: JSON.stringify({ first_name: form.first_name.value, last_name: form.last_name.value }),
+      }),
+    (user) => {
+      loadProfile();
+      return `Name saved: ${user.first_name} ${user.last_name}.`;
+    }
+  );
+});
+
+$("email-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.target;
+  submitDialog(
+    form,
+    () =>
+      api("/api/change-email", {
+        method: "POST",
+        body: JSON.stringify({ email: form.email.value.trim(), current_password: form.current.value }),
+      }),
+    (result) => {
+      loadProfile();
+      return `Email changed to ${result.email}. We sent a confirmation link there; click it to confirm the address.`;
+    }
+  );
+});
+
+$("forgot-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.target;
+  submitDialog(
+    form,
+    () => api("/api/forgot-password", { method: "POST", body: JSON.stringify({ login: form.login.value.trim() }) }),
+    (result) => result.message
+  );
+});
+
+// ---------- Links from emails (?reset=… / ?verify=…) ----------
+
+let resetToken = null;
+
+$("reset-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  setError(form, "");
+  if (form.password.value !== form.confirm.value) {
+    setError(form, "Passwords do not match.");
+    return;
+  }
+  try {
+    await api("/api/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token: resetToken, new_password: form.password.value }),
+    });
+    form.reset();
+    resetToken = null;
+    loginMessage("Your password has been changed. Log in with your new password.");
+  } catch (err) {
+    setError(form, err.message);
+  }
+});
+
+$("reset-back-btn").addEventListener("click", () => {
+  resetToken = null;
+  switchTab("login");
+});
+
+// Read a one-time token from the URL and remove it, so it does not stay in the address bar or history.
+function takeUrlToken(name) {
+  const params = new URLSearchParams(location.search);
+  const token = params.get(name);
+  if (token) history.replaceState(null, "", location.pathname);
+  return token;
 }
 
 usernameForm.addEventListener("submit", (event) => {
@@ -623,10 +769,35 @@ editor.addEventListener("submit", async (event) => {
 // ---------- Boot ----------
 
 (async function boot() {
+  resetToken = takeUrlToken("reset");
+  if (resetToken) {
+    switchTab("reset");
+    showAuth();
+    $("reset-form").password.focus();
+    return;
+  }
+
+  let notice = null;
+  const verifyToken = takeUrlToken("verify");
+  if (verifyToken) {
+    try {
+      await api("/api/verify-email", { method: "POST", body: JSON.stringify({ token: verifyToken }) });
+      notice = { text: "Your email address is confirmed. ✓", ok: true };
+    } catch (err) {
+      notice = { text: err.message, ok: false };
+    }
+  }
+
   try {
     const me = await api("/api/me");
-    if (me.username) startApp(me.username);
-    else showAuth();
+    if (me.username) {
+      await startApp(me.username);
+      if (notice) toast(notice.text);
+    } else if (notice) {
+      loginMessage(notice.text, notice.ok);
+    } else {
+      showAuth();
+    }
   } catch {
     $("loading").textContent = "Cannot reach the server. Is it running? (python server/app.py)";
   }

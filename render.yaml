@@ -27,3 +27,11 @@ services:
         generateValue: true
       - key: COOKIE_SECURE
         value: "1"
+      # Email (password reset + email confirmation). Values are set in the Render dashboard:
+      # salary-manager -> Environment. Without RESEND_API_KEY emails are only written to the logs.
+      - key: APP_URL          # e.g. https://www.your-domain.com (used for links in emails)
+        sync: false
+      - key: RESEND_API_KEY   # from resend.com -> API Keys
+        sync: false
+      - key: MAIL_FROM        # e.g. Salary Manager <no-reply@your-domain.com>
+        sync: false
