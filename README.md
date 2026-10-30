@@ -1,3 +1,7 @@
+# WebApp Link
+
+https://salary-manager-k9nu.onrender.com/
+
 # Salary Manager
 
 Plan how each salary is split across Fixed Savings, Investment, Savings, Consumption and Buffer.
