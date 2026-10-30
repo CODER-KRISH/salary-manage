@@ -193,11 +193,76 @@ registerForm.addEventListener("submit", async (event) => {
 
 $("logout-btn").addEventListener("click", async () => {
   await api("/api/logout", { method: "POST" }).catch(() => {});
+  setWindowFlag(false);
   plans = [];
   currentPlan = null;
   switchTab("login");
   showAuth();
 });
+
+// ---------- Log out when the window is closed ----------
+// sessionStorage lives exactly as long as the browser window/tab (it survives a refresh).
+// The app starting without our flag means the window was closed and reopened -> log out,
+// unless another open tab of the app answers, so opening a second tab keeps you logged in.
+
+const WINDOW_FLAG = "salary-manager-open";
+const tabChannel = "BroadcastChannel" in window ? new BroadcastChannel("salary-manager-tabs") : null;
+
+function storageWorks() {
+  try {
+    sessionStorage.setItem("salary-manager-test", "1");
+    sessionStorage.removeItem("salary-manager-test");
+    return true;
+  } catch {
+    return false; // e.g. storage blocked: skip the feature rather than logging out on every refresh
+  }
+}
+
+function hasWindowFlag() {
+  try {
+    return sessionStorage.getItem(WINDOW_FLAG) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setWindowFlag(on) {
+  try {
+    if (on) sessionStorage.setItem(WINDOW_FLAG, "1");
+    else sessionStorage.removeItem(WINDOW_FLAG);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+if (tabChannel) {
+  tabChannel.addEventListener("message", (event) => {
+    if (event.data === "anyone-open?" && hasWindowFlag()) tabChannel.postMessage("yes-open");
+  });
+}
+
+function anotherTabOpen() {
+  return new Promise((resolve) => {
+    if (!tabChannel) return resolve(false);
+    const onMessage = (event) => {
+      if (event.data !== "yes-open") return;
+      clearTimeout(timer);
+      tabChannel.removeEventListener("message", onMessage);
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      tabChannel.removeEventListener("message", onMessage);
+      resolve(false);
+    }, 300);
+    tabChannel.addEventListener("message", onMessage);
+    tabChannel.postMessage("anyone-open?");
+  });
+}
+
+// True when this is a reopened window whose login should be ended.
+async function windowWasClosed() {
+  return storageWorks() && !hasWindowFlag() && !(await anotherTabOpen());
+}
 
 // ---------- App shell ----------
 
@@ -208,6 +273,7 @@ function setUsername(username) {
 }
 
 async function startApp(username) {
+  setWindowFlag(true);
   setUsername(username);
   $("loading").hidden = true;
   $("auth-view").hidden = true;
@@ -768,7 +834,10 @@ editor.addEventListener("submit", async (event) => {
 (async function boot() {
   try {
     const me = await api("/api/me");
-    if (me.username) startApp(me.username);
+    if (me.username && (await windowWasClosed())) {
+      await api("/api/logout", { method: "POST" }).catch(() => {});
+      showAuth();
+    } else if (me.username) startApp(me.username);
     else showAuth();
   } catch {
     $("loading").textContent = "Cannot reach the server. Is it running? (python server/app.py)";
