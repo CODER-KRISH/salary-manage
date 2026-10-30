@@ -1,0 +1,29 @@
+# Render Blueprint: one Python web service (Flask + static frontend) and one PostgreSQL database.
+# Deploy via Render dashboard -> New -> Blueprint -> pick this repo.
+databases:
+  - name: salary-manager-db
+    plan: free
+    databaseName: salary_manager
+    user: salary_manager
+
+services:
+  - type: web
+    name: salary-manager
+    runtime: python
+    plan: free
+    rootDir: server
+    buildCommand: pip install -r requirements.txt
+    # Create/upgrade tables once, then start the production server.
+    startCommand: python -c "from db import init_db; init_db()" && gunicorn app:app --bind 0.0.0.0:$PORT --workers 2
+    healthCheckPath: /api/me
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DATABASE_URL
+        fromDatabase:
+          name: salary-manager-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "1"

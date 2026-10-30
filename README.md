@@ -42,8 +42,10 @@ server/schema.sql  Tables: users, plans, plan_items (created automatically on st
 | GET / PUT / DELETE | `/api/plans/<id>` | Read / update / delete one plan |
 | POST | `/api/plans/samples` | Import the four example plans (14,800 – 29,800) |
 
-## Deployment note
+## Deploy to Render
+
+`render.yaml` is a Render Blueprint that creates a free PostgreSQL database and a Python web service
+(gunicorn) wired together. In Render: **New → Blueprint**, pick this repository, click **Apply**.
+`DATABASE_URL`, `SECRET_KEY` and `COOKIE_SECURE=1` are set automatically; tables are created on each start.
 
 Netlify only serves static files, so it cannot run the Flask server or PostgreSQL.
-Deploy `server/` to a Python host (Render, Railway, a VPS, …) with a managed PostgreSQL database,
-and set `COOKIE_SECURE=1` when serving over HTTPS.
