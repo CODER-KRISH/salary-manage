@@ -37,6 +37,16 @@ const SALARY_PLANS = {
     { purpose: "Emergency Savings", category: "savings", bank: "SBI Bank", amount: 2000 },
     { purpose: "Consumption", category: "consumption", bank: "Jio Payments Bank", amount: 1500 },
     { purpose: "Emergency Consumption Buffer", category: "buffer", bank: "ICICI Bank", amount: 2300 },
+  ],
+
+  29800: [
+    { purpose: "Fixed Savings", category: "fixed", bank: "HDFC Bank", amount: 10000 },
+    { purpose: "Mutual Fund SIP", category: "investment", bank: "HDFC Bank", amount: 10000 },
+    { purpose: "Bus Pass (withdrawal)", category: "consumption", bank: "Cash", amount: 1000 },
+    { purpose: "PPF", category: "investment", bank: "SBI Bank", amount: 1000 },
+    { purpose: "Emergency Savings", category: "savings", bank: "SBI Bank", amount: 3000 },
+    { purpose: "Consumption", category: "consumption", bank: "Jio Payments Bank", amount: 2000 },
+    { purpose: "Emergency Consumption Buffer", category: "buffer", bank: "ICICI Bank", amount: 2800 },
   ]
 };
 
