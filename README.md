@@ -1,0 +1,49 @@
+# Salary Manager
+
+Plan how each salary is split across Fixed Savings, Investment, Savings, Consumption and Buffer.
+Each user logs in with a username and password and only sees their own plans, which are stored in PostgreSQL.
+
+## Structure
+
+```
+public/            Frontend (HTML/CSS/JS), served by the Flask app
+server/app.py      Flask API: auth + plans (CRUD), also serves public/
+server/db.py       PostgreSQL connection helpers
+server/schema.sql  Tables: users, plans, plan_items (created automatically on start)
+```
+
+## Setup (Windows)
+
+1. Create a database (once):
+   ```
+   psql -U postgres -c "CREATE DATABASE salary_manager;"
+   ```
+2. Install dependencies:
+   ```
+   python -m venv .venv
+   .venv\Scripts\python -m pip install -r server\requirements.txt
+   ```
+3. Copy `server\.env.example` to `server\.env` and set `DATABASE_URL` (your postgres password) and `SECRET_KEY`.
+4. Run:
+   ```
+   .venv\Scripts\python server\app.py
+   ```
+5. Open http://127.0.0.1:5000
+
+## API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/register` | Create account (409 if the username is taken, case-insensitive) |
+| GET | `/api/username-available?username=` | Live availability check |
+| POST | `/api/login`, `/api/logout` | Session login / logout |
+| GET | `/api/me` | Current user |
+| GET / POST | `/api/plans` | List / create the user's plans |
+| GET / PUT / DELETE | `/api/plans/<id>` | Read / update / delete one plan |
+| POST | `/api/plans/samples` | Import the four example plans (14,800 – 29,800) |
+
+## Deployment note
+
+Netlify only serves static files, so it cannot run the Flask server or PostgreSQL.
+Deploy `server/` to a Python host (Render, Railway, a VPS, …) with a managed PostgreSQL database,
+and set `COOKIE_SECURE=1` when serving over HTTPS.

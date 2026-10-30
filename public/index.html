@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Salary Manager</title>
+  <meta name="description" content="Salary split planner: Savings, Consumption, Investment, Fixed Savings and Buffer.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="loading" class="loading">Loading…</div>
+
+  <!-- ===== Login / Register ===== -->
+  <main id="auth-view" class="auth" hidden>
+    <div class="auth-card">
+      <div class="brand brand-lg"><span class="logo">₹</span> Salary Manager</div>
+      <p class="muted">Plan how every salary is split across savings, investments and spending.</p>
+
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="login" role="tab">Log in</button>
+        <button type="button" class="tab" data-tab="register" role="tab">Create account</button>
+      </div>
+
+      <form id="login-form" class="stack" autocomplete="on">
+        <label>Username
+          <input name="username" autocomplete="username" required>
+        </label>
+        <label>Password
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <p class="form-error" hidden></p>
+        <button type="submit" class="btn btn-primary btn-block">Log in</button>
+      </form>
+
+      <form id="register-form" class="stack" autocomplete="off" hidden>
+        <label>Username
+          <input name="username" autocomplete="username" minlength="3" maxlength="30" required>
+          <span class="hint" id="username-hint">3–30 characters: letters, numbers, dot, dash or underscore.</span>
+        </label>
+        <label>Password
+          <input name="password" type="password" autocomplete="new-password" minlength="8" required>
+          <span class="hint">At least 8 characters.</span>
+        </label>
+        <label>Confirm password
+          <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
+        </label>
+        <p class="form-error" hidden></p>
+        <button type="submit" class="btn btn-primary btn-block">Create account</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- ===== App ===== -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo">₹</span> Salary Manager</div>
+      <div class="user">
+        <span class="avatar" id="user-avatar"></span>
+        <span id="user-name"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="logout-btn">Log out</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <h2>My plans</h2>
+          <button type="button" class="btn btn-primary btn-sm" id="new-plan-btn">+ New</button>
+        </div>
+        <form id="find-form" class="find" autocomplete="off">
+          <input id="find-input" inputmode="numeric" placeholder="Find salary, e.g. 14,800" aria-label="Find salary">
+        </form>
+        <ul id="plan-list" class="plan-list"></ul>
+        <div id="empty-list" class="empty-list" hidden>
+          <p>No plans yet. Create your first salary split, or start from examples.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="import-btn">Import example plans</button>
+        </div>
+      </aside>
+
+      <section class="content">
+        <p id="toast" class="toast" hidden></p>
+
+        <!-- Welcome / nothing selected -->
+        <div id="welcome" class="card welcome">
+          <h1>Welcome 👋</h1>
+          <p class="muted">Select a plan on the left, or create a new one to see how your salary is split.</p>
+        </div>
+
+        <!-- Plan details -->
+        <div id="plan-view" hidden>
+          <div class="plan-head">
+            <div>
+              <p class="eyebrow" id="plan-name"></p>
+              <h1 id="plan-title"></h1>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn btn-secondary" id="edit-btn">Edit</button>
+              <button type="button" class="btn btn-danger-ghost" id="delete-btn">Delete</button>
+            </div>
+          </div>
+
+          <div class="stats">
+            <div class="stat"><span>Salary</span><strong id="stat-salary"></strong></div>
+            <div class="stat"><span>Allocated</span><strong id="stat-allocated"></strong></div>
+            <div class="stat"><span id="stat-left-label">Unallocated</span><strong id="stat-left"></strong></div>
+          </div>
+
+          <div class="card">
+            <h2>Contributions</h2>
+            <div class="bar" id="category-bar"></div>
+            <div class="summary" id="category-summary"></div>
+          </div>
+
+          <div class="card">
+            <h2>Breakdown</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Purpose</th><th>Category</th><th>Bank</th><th class="num">Amount</th></tr>
+                </thead>
+                <tbody id="breakdown-body"></tbody>
+                <tfoot>
+                  <tr><td colspan="3">Total</td><td class="num" id="breakdown-total"></td></tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>By bank</h2>
+            <div class="summary" id="bank-summary"></div>
+          </div>
+        </div>
+
+        <!-- Plan editor -->
+        <form id="editor" class="card editor" autocomplete="off" hidden>
+          <h1 id="editor-title">New plan</h1>
+          <div class="editor-meta">
+            <label>Salary amount (₹)
+              <input name="salary" inputmode="numeric" placeholder="e.g. 14,800" required>
+            </label>
+            <label>
+              <span>Plan Name <span class="optional">(optional)</span></span>
+              <input name="name" maxlength="100" placeholder="e.g. After appraisal">
+            </label>
+          </div>
+
+          <h2>Split</h2>
+          <div class="rows-head" aria-hidden="true">
+            <span>Purpose</span><span>Category</span><span>Bank</span><span>Amount</span><span></span>
+          </div>
+          <div id="editor-rows" class="rows"></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="add-row-btn">+ Add line</button>
+
+          <div class="editor-total" id="editor-total"></div>
+          <p class="form-error" hidden></p>
+          <div class="actions">
+            <button type="button" class="btn btn-ghost" id="cancel-btn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save plan</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <template id="row-template">
+    <div class="row">
+      <input name="purpose" placeholder="Purpose" maxlength="100" aria-label="Purpose" required>
+      <select name="category" aria-label="Category"></select>
+      <input name="bank" placeholder="Bank / Cash" maxlength="100" aria-label="Bank">
+      <input name="amount" inputmode="numeric" placeholder="0" aria-label="Amount" required>
+      <button type="button" class="icon-btn remove" aria-label="Remove line" title="Remove line">✕</button>
+    </div>
+  </template>
+
+  <script src="script.js"></script>
+</body>
+</html>

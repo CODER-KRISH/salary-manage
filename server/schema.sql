@@ -1,0 +1,35 @@
+-- Salary Manager schema. Safe to run repeatedly (applied on server start).
+
+CREATE TABLE IF NOT EXISTS users (
+  id            SERIAL PRIMARY KEY,
+  username      VARCHAR(30)  NOT NULL,
+  password_hash TEXT         NOT NULL,
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+-- Usernames are unique regardless of case ("Krish" and "krish" clash).
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username));
+
+-- One salary plan per user per salary amount.
+CREATE TABLE IF NOT EXISTS plans (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  name       VARCHAR(100) NOT NULL DEFAULT '',
+  salary     INTEGER     NOT NULL CHECK (salary > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, salary)
+);
+
+CREATE TABLE IF NOT EXISTS plan_items (
+  id       SERIAL PRIMARY KEY,
+  plan_id  INTEGER      NOT NULL REFERENCES plans (id) ON DELETE CASCADE,
+  position INTEGER      NOT NULL,
+  purpose  VARCHAR(100) NOT NULL,
+  category VARCHAR(20)  NOT NULL
+           CHECK (category IN ('fixed', 'investment', 'savings', 'consumption', 'buffer')),
+  bank     VARCHAR(100) NOT NULL DEFAULT '',
+  amount   INTEGER      NOT NULL CHECK (amount >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS plan_items_plan_id_idx ON plan_items (plan_id);

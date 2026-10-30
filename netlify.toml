@@ -1,5 +1,7 @@
+# Netlify only hosts the static files in public/. Login and saved plans need the
+# Flask + PostgreSQL server in server/, which must run on a host that supports Python.
 [build]
-  publish = "."
+  publish = "public"
 
 [[headers]]
   for = "/*"

@@ -1,0 +1,451 @@
+// Contribution categories and their display colours (see CSS variables).
+const CATEGORIES = {
+  fixed: { label: "Fixed Savings", color: "var(--fixed)" },
+  investment: { label: "Investment", color: "var(--investment)" },
+  savings: { label: "Savings", color: "var(--savings)" },
+  consumption: { label: "Consumption", color: "var(--consumption)" },
+  buffer: { label: "Buffer", color: "var(--buffer)" },
+};
+
+const $ = (id) => document.getElementById(id);
+const formatINR = (value) => "₹" + Number(value).toLocaleString("en-IN");
+
+let plans = [];          // summaries of the logged-in user's plans
+let currentPlan = null;  // full plan currently shown
+let editingId = null;    // id of plan being edited, null for a new plan
+
+// ---------- Helpers ----------
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    credentials: "same-origin",
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401 && path !== "/api/login") {
+    showAuth();
+  }
+  if (!response.ok) {
+    throw new Error(data.error || "Something went wrong. Please try again.");
+  }
+  return data;
+}
+
+// Small DOM builder; text is always set via textContent so user data is never parsed as HTML.
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.entries(props).forEach(([key, value]) => {
+    if (key === "style") Object.assign(node.style, value);
+    else if (key.startsWith("--")) node.style.setProperty(key, value);
+    else node[key] = value;
+  });
+  children.forEach((child) => node.append(child));
+  return node;
+}
+
+function parseAmount(text) {
+  const cleaned = String(text).replace(/[₹,\s]/g, "");
+  return /^\d+$/.test(cleaned) ? Number(cleaned) : NaN;
+}
+
+function setError(form, text) {
+  const box = form.querySelector(".form-error");
+  box.textContent = text || "";
+  box.hidden = !text;
+}
+
+let toastTimer;
+function toast(text) {
+  const box = $("toast");
+  box.textContent = text;
+  box.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (box.hidden = true), 3500);
+}
+
+function groupBy(items, key) {
+  const totals = {};
+  items.forEach((item) => {
+    totals[item[key]] = (totals[item[key]] || 0) + item.amount;
+  });
+  return totals;
+}
+
+// ---------- Auth ----------
+
+function showAuth() {
+  $("loading").hidden = true;
+  $("app-view").hidden = true;
+  $("auth-view").hidden = false;
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
+  $("login-form").hidden = name !== "login";
+  $("register-form").hidden = name !== "register";
+}
+
+document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
+
+$("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  setError(form, "");
+  try {
+    const user = await api("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ username: form.username.value, password: form.password.value }),
+    });
+    form.reset();
+    startApp(user.username);
+  } catch (err) {
+    setError(form, err.message);
+  }
+});
+
+// Live username availability check while typing.
+const registerForm = $("register-form");
+const usernameHint = $("username-hint");
+let usernameTimer;
+registerForm.username.addEventListener("input", () => {
+  clearTimeout(usernameTimer);
+  const value = registerForm.username.value.trim();
+  usernameHint.className = "hint";
+  usernameHint.textContent = "3–30 characters: letters, numbers, dot, dash or underscore.";
+  if (value.length < 3) return;
+  usernameTimer = setTimeout(async () => {
+    try {
+      const result = await api("/api/username-available?username=" + encodeURIComponent(value));
+      if (registerForm.username.value.trim() !== value) return; // user kept typing
+      usernameHint.className = "hint " + (result.available ? "ok" : "bad");
+      usernameHint.textContent = result.available ? `“${value}” is available.` : result.error;
+    } catch {
+      /* ignore; the server re-checks on submit */
+    }
+  }, 350);
+});
+
+registerForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  setError(form, "");
+  if (form.password.value !== form.confirm.value) {
+    setError(form, "Passwords do not match.");
+    return;
+  }
+  try {
+    const user = await api("/api/register", {
+      method: "POST",
+      body: JSON.stringify({ username: form.username.value, password: form.password.value }),
+    });
+    form.reset();
+    usernameHint.className = "hint";
+    startApp(user.username);
+  } catch (err) {
+    setError(form, err.message);
+  }
+});
+
+$("logout-btn").addEventListener("click", async () => {
+  await api("/api/logout", { method: "POST" }).catch(() => {});
+  plans = [];
+  currentPlan = null;
+  switchTab("login");
+  showAuth();
+});
+
+// ---------- App shell ----------
+
+async function startApp(username) {
+  $("user-name").textContent = username;
+  $("user-avatar").textContent = username.charAt(0).toUpperCase();
+  $("loading").hidden = true;
+  $("auth-view").hidden = true;
+  $("app-view").hidden = false;
+  showPanel("welcome");
+  await loadPlans();
+}
+
+function showPanel(name) {
+  $("welcome").hidden = name !== "welcome";
+  $("plan-view").hidden = name !== "plan";
+  $("editor").hidden = name !== "editor";
+}
+
+async function loadPlans() {
+  try {
+    plans = (await api("/api/plans")).plans;
+  } catch (err) {
+    toast(err.message);
+    plans = [];
+  }
+  renderPlanList();
+}
+
+function renderPlanList() {
+  const list = $("plan-list");
+  list.replaceChildren();
+  $("empty-list").hidden = plans.length > 0;
+
+  plans.forEach((plan) => {
+    const balanced = plan.allocated === plan.salary;
+    const item = el(
+      "li",
+      {},
+      el(
+        "button",
+        {
+          type: "button",
+          className: "plan-item" + (currentPlan && currentPlan.id === plan.id ? " active" : ""),
+          onclick: () => openPlan(plan.id),
+        },
+        el("span", { className: "plan-salary", textContent: formatINR(plan.salary) }),
+        el("span", {
+          className: "plan-meta",
+          textContent: (plan.name ? plan.name + " · " : "") + `${plan.item_count} lines`,
+        }),
+        el("span", {
+          className: "dot " + (balanced ? "ok" : "warn"),
+          title: balanced ? "Fully allocated" : "Allocation does not match salary",
+        })
+      )
+    );
+    list.append(item);
+  });
+}
+
+$("import-btn").addEventListener("click", async () => {
+  try {
+    const result = await api("/api/plans/samples", { method: "POST" });
+    toast(`Imported ${result.added} example plan${result.added === 1 ? "" : "s"}.`);
+    await loadPlans();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+$("find-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const salary = parseAmount($("find-input").value);
+  if (Number.isNaN(salary) || salary <= 0) {
+    toast("Please enter a valid salary amount.");
+    return;
+  }
+  const match = plans.find((plan) => plan.salary === salary);
+  if (match) {
+    $("find-input").value = "";
+    openPlan(match.id);
+  } else {
+    toast(`No plan for ${formatINR(salary)} yet — fill in the split below to create one.`);
+    openEditor(null, salary);
+  }
+});
+
+// ---------- Plan view ----------
+
+async function openPlan(id) {
+  try {
+    currentPlan = await api(`/api/plans/${id}`);
+  } catch (err) {
+    toast(err.message);
+    return;
+  }
+  renderPlan(currentPlan);
+  renderPlanList();
+  showPanel("plan");
+}
+
+function renderTiles(container, totals, total, labelFor, colorFor) {
+  container.replaceChildren();
+  Object.entries(totals).forEach(([key, amount]) => {
+    container.append(
+      el(
+        "div",
+        { className: "tile", "--tile-color": colorFor(key) },
+        el("div", { className: "name", textContent: labelFor(key) }),
+        el("div", { className: "amount", textContent: formatINR(amount) }),
+        el("div", { className: "pct", textContent: total ? ((amount / total) * 100).toFixed(1) + "%" : "0%" })
+      )
+    );
+  });
+}
+
+function renderPlan(plan) {
+  const items = plan.items;
+  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  const left = plan.salary - total;
+
+  $("plan-title").textContent = formatINR(plan.salary);
+  $("plan-name").textContent = plan.name || "Salary plan";
+  $("stat-salary").textContent = formatINR(plan.salary);
+  $("stat-allocated").textContent = formatINR(total);
+  $("stat-left-label").textContent = left < 0 ? "Over-allocated" : "Unallocated";
+  $("stat-left").textContent = formatINR(Math.abs(left));
+  $("stat-left").className = left === 0 ? "ok" : "warn";
+
+  // Category bar + tiles
+  const byCategory = groupBy(items, "category");
+  const bar = $("category-bar");
+  bar.replaceChildren();
+  Object.entries(byCategory).forEach(([key, amount]) => {
+    bar.append(
+      el("span", {
+        style: { width: (total ? (amount / total) * 100 : 0) + "%", background: CATEGORIES[key].color },
+        title: `${CATEGORIES[key].label}: ${formatINR(amount)}`,
+      })
+    );
+  });
+  renderTiles($("category-summary"), byCategory, total, (k) => CATEGORIES[k].label, (k) => CATEGORIES[k].color);
+
+  // Detailed table
+  const body = $("breakdown-body");
+  body.replaceChildren();
+  items.forEach((item) => {
+    const cat = CATEGORIES[item.category];
+    body.append(
+      el(
+        "tr",
+        {},
+        el("td", { textContent: item.purpose }),
+        el("td", {}, el("span", { className: "badge", style: { background: cat.color }, textContent: cat.label })),
+        el("td", { textContent: item.bank || "—" }),
+        el("td", { className: "num", textContent: formatINR(item.amount) })
+      )
+    );
+  });
+  $("breakdown-total").textContent = formatINR(total);
+
+  // Per-bank tiles
+  const byBank = groupBy(items.map((i) => ({ ...i, bank: i.bank || "Unspecified" })), "bank");
+  renderTiles($("bank-summary"), byBank, total, (k) => k, () => "var(--accent)");
+}
+
+$("edit-btn").addEventListener("click", () => openEditor(currentPlan));
+
+$("delete-btn").addEventListener("click", async () => {
+  if (!currentPlan || !confirm(`Delete the plan for ${formatINR(currentPlan.salary)}? This cannot be undone.`)) return;
+  try {
+    await api(`/api/plans/${currentPlan.id}`, { method: "DELETE" });
+    toast("Plan deleted.");
+    currentPlan = null;
+    showPanel("welcome");
+    await loadPlans();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+// ---------- Plan editor ----------
+
+const editor = $("editor");
+const rowsBox = $("editor-rows");
+
+function addRow(item = { purpose: "", category: "consumption", bank: "", amount: "" }) {
+  const row = $("row-template").content.firstElementChild.cloneNode(true);
+  const select = row.querySelector("select");
+  Object.entries(CATEGORIES).forEach(([key, cat]) => select.append(el("option", { value: key, textContent: cat.label })));
+  row.querySelector("[name=purpose]").value = item.purpose;
+  select.value = item.category;
+  row.querySelector("[name=bank]").value = item.bank;
+  row.querySelector("[name=amount]").value = item.amount === "" ? "" : Number(item.amount).toLocaleString("en-IN");
+  row.querySelector(".remove").addEventListener("click", () => {
+    row.remove();
+    if (!rowsBox.children.length) addRow();
+    updateEditorTotal();
+  });
+  rowsBox.append(row);
+  return row;
+}
+
+function readRows() {
+  return [...rowsBox.children].map((row) => ({
+    purpose: row.querySelector("[name=purpose]").value.trim(),
+    category: row.querySelector("[name=category]").value,
+    bank: row.querySelector("[name=bank]").value.trim(),
+    amount: parseAmount(row.querySelector("[name=amount]").value),
+  }));
+}
+
+function updateEditorTotal() {
+  const salary = parseAmount(editor.salary.value);
+  const total = readRows().reduce((sum, r) => sum + (Number.isNaN(r.amount) ? 0 : r.amount), 0);
+  const box = $("editor-total");
+  if (Number.isNaN(salary)) {
+    box.textContent = `Allocated ${formatINR(total)}`;
+    box.className = "editor-total";
+    return;
+  }
+  const left = salary - total;
+  box.textContent =
+    left === 0
+      ? `Allocated ${formatINR(total)} of ${formatINR(salary)} — fully allocated ✓`
+      : left > 0
+        ? `Allocated ${formatINR(total)} of ${formatINR(salary)} — ${formatINR(left)} left to allocate`
+        : `Allocated ${formatINR(total)} of ${formatINR(salary)} — ${formatINR(-left)} over salary`;
+  box.className = "editor-total " + (left === 0 ? "ok" : "warn");
+}
+
+function openEditor(plan, presetSalary) {
+  editingId = plan ? plan.id : null;
+  setError(editor, "");
+  $("editor-title").textContent = plan ? "Edit plan" : "New plan";
+  editor.salary.value = plan ? plan.salary.toLocaleString("en-IN") : presetSalary ? presetSalary.toLocaleString("en-IN") : "";
+  editor.name.value = plan ? plan.name : "";
+  rowsBox.replaceChildren();
+  (plan ? plan.items : [{ purpose: "", category: "fixed", bank: "", amount: "" }]).forEach((item) => addRow(item));
+  updateEditorTotal();
+  showPanel("editor");
+  (presetSalary ? rowsBox.querySelector("input") : editor.salary).focus();
+}
+
+$("new-plan-btn").addEventListener("click", () => openEditor(null));
+$("add-row-btn").addEventListener("click", () => addRow().querySelector("input").focus());
+$("cancel-btn").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));
+editor.addEventListener("input", updateEditorTotal);
+
+editor.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  setError(editor, "");
+  const salary = parseAmount(editor.salary.value);
+  const items = readRows();
+  if (Number.isNaN(salary) || salary <= 0) {
+    setError(editor, "Please enter a valid salary amount.");
+    return;
+  }
+  const badRow = items.findIndex((item) => !item.purpose || Number.isNaN(item.amount));
+  if (badRow !== -1) {
+    setError(editor, `Line ${badRow + 1}: fill in a purpose and a whole-number amount.`);
+    return;
+  }
+  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  if (total !== salary && !confirm(`The lines add up to ${formatINR(total)}, not ${formatINR(salary)}. Save anyway?`)) {
+    return;
+  }
+
+  try {
+    const saved = await api(editingId ? `/api/plans/${editingId}` : "/api/plans", {
+      method: editingId ? "PUT" : "POST",
+      body: JSON.stringify({ salary, name: editor.name.value.trim(), items }),
+    });
+    toast("Plan saved.");
+    currentPlan = saved;
+    await loadPlans();
+    renderPlan(saved);
+    showPanel("plan");
+  } catch (err) {
+    setError(editor, err.message);
+  }
+});
+
+// ---------- Boot ----------
+
+(async function boot() {
+  try {
+    const me = await api("/api/me");
+    if (me.username) startApp(me.username);
+    else showAuth();
+  } catch {
+    $("loading").textContent = "Cannot reach the server. Is it running? (python server/app.py)";
+  }
+})();
