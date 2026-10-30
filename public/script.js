@@ -88,6 +88,7 @@ function groupBy(items, key) {
 // ---------- Auth ----------
 
 function showAuth() {
+  document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
   $("loading").hidden = true;
   $("app-view").hidden = true;
   $("auth-view").hidden = false;
@@ -172,7 +173,12 @@ registerForm.addEventListener("submit", async (event) => {
   try {
     const user = await api("/api/register", {
       method: "POST",
-      body: JSON.stringify({ username: form.username.value, password: form.password.value }),
+      body: JSON.stringify({
+        first_name: form.first_name.value,
+        last_name: form.last_name.value,
+        username: form.username.value,
+        password: form.password.value,
+      }),
     });
     form.reset();
     usernameHint.className = "hint";
@@ -195,7 +201,6 @@ $("logout-btn").addEventListener("click", async () => {
 function setUsername(username) {
   currentUsername = username;
   $("user-name").textContent = username;
-  $("profile-name").textContent = username;
   $("user-avatar").textContent = $("profile-avatar").textContent = username.charAt(0).toUpperCase();
 }
 
@@ -379,45 +384,118 @@ $("delete-btn").addEventListener("click", async () => {
 
 // ---------- Profile ----------
 
-const passwordForm = $("password-form");
+const usernameDialog = $("username-dialog");
+const passwordDialog = $("password-dialog");
 const usernameForm = $("username-form");
+const passwordForm = $("password-form");
 const newUsernameHint = $("new-username-hint");
 watchUsername(usernameForm.username, newUsernameHint, { allowOwnName: true });
 
-$("profile-btn").addEventListener("click", () => {
-  [usernameForm, passwordForm].forEach((form) => {
-    form.reset();
-    setError(form, "");
-  });
-  setHint(newUsernameHint, USERNAME_RULES);
+function openProfile() {
   showPanel("profile");
-  usernameForm.username.focus();
-});
+  loadProfile();
+}
 
-usernameForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.target;
-  setError(form, "");
+async function loadProfile() {
   try {
-    const user = await api("/api/change-username", {
-      method: "POST",
-      body: JSON.stringify({ username: form.username.value.trim(), current_password: form.current.value }),
-    });
-    form.reset();
-    setHint(newUsernameHint, USERNAME_RULES);
-    setUsername(user.username);
-    toast(`Username changed to “${user.username}”. Use it the next time you log in.`);
+    renderProfile(await api("/api/profile"));
   } catch (err) {
-    setError(form, err.message);
+    toast(err.message);
   }
-});
+}
 
+function renderProfile(user) {
+  const fullName = [user.first_name, user.last_name].filter(Boolean).join(" ");
+  setUsername(user.username);
+  $("profile-greeting").textContent = `Hello, ${fullName || user.username} 👋`;
+  $("profile-handle").textContent = "@" + user.username;
+  $("pd-first").textContent = user.first_name || "Not set";
+  $("pd-last").textContent = user.last_name || "Not set";
+  $("pd-username").textContent = user.username;
+  $("pd-created").textContent = new Date(user.created_at).toLocaleDateString("en-IN", { dateStyle: "long" });
+  $("pd-plans").textContent = user.plan_count;
+}
+
+$("profile-btn").addEventListener("click", openProfile);
 $("profile-close-btn").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));
 
-passwordForm.addEventListener("submit", async (event) => {
+function setSuccess(form, text) {
+  const box = form.querySelector(".form-success");
+  box.textContent = text || "";
+  box.hidden = !text;
+}
+
+// Reset a popup to its empty state and open it.
+function openDialog(dialog) {
+  const form = dialog.querySelector("form");
+  form.reset();
+  setError(form, "");
+  setSuccess(form, "");
+  form.querySelector(".fields").disabled = false;
+  form.querySelector("[type=submit]").hidden = false;
+  form.querySelector(".actions [data-close]").textContent = "Cancel";
+  setHint(newUsernameHint, USERNAME_RULES);
+  dialog.showModal();
+  form.querySelector("input").focus();
+}
+
+// After a successful change: show the message, lock the fields, offer only "Close".
+function showDialogSuccess(form, text) {
+  setError(form, "");
+  setSuccess(form, text);
+  form.querySelector(".fields").disabled = true;
+  form.querySelector("[type=submit]").hidden = true;
+  const close = form.querySelector(".actions [data-close]");
+  close.textContent = "Close";
+  close.focus();
+}
+
+$("open-username-btn").addEventListener("click", () => openDialog(usernameDialog));
+$("open-password-btn").addEventListener("click", () => openDialog(passwordDialog));
+
+[usernameDialog, passwordDialog].forEach((dialog) => {
+  dialog.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
+  // Clicking the dimmed backdrop (outside the box) closes the popup.
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+});
+
+async function submitDialog(form, request, successText) {
+  setError(form, "");
+  setSuccess(form, "");
+  const submit = form.querySelector("[type=submit]");
+  submit.disabled = true;
+  try {
+    const result = await request();
+    showDialogSuccess(form, successText(result));
+  } catch (err) {
+    setError(form, err.message);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+usernameForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target;
-  setError(form, "");
+  submitDialog(
+    form,
+    () =>
+      api("/api/change-username", {
+        method: "POST",
+        body: JSON.stringify({ username: form.username.value.trim(), current_password: form.current.value }),
+      }),
+    (user) => {
+      loadProfile(); // refresh the details behind the popup
+      return `Username changed to “${user.username}”. Use it the next time you log in.`;
+    }
+  );
+});
+
+passwordForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.target;
   if (form.password.value !== form.confirm.value) {
     setError(form, "New passwords do not match.");
     return;
@@ -426,17 +504,15 @@ passwordForm.addEventListener("submit", async (event) => {
     setError(form, "The new password must be different from the current one.");
     return;
   }
-  try {
-    await api("/api/change-password", {
-      method: "POST",
-      body: JSON.stringify({ current_password: form.current.value, new_password: form.password.value }),
-    });
-    form.reset();
-    toast("Password updated. Other devices have been logged out.");
-    currentPlan ? showPanel("plan") : showPanel("welcome");
-  } catch (err) {
-    setError(form, err.message);
-  }
+  submitDialog(
+    form,
+    () =>
+      api("/api/change-password", {
+        method: "POST",
+        body: JSON.stringify({ current_password: form.current.value, new_password: form.password.value }),
+      }),
+    () => "Password updated successfully. Other devices have been logged out."
+  );
 });
 
 // ---------- Plan editor ----------

@@ -34,10 +34,11 @@ server/schema.sql  Tables: users, plans, plan_items (created automatically on st
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/api/register` | Create account (409 if the username is taken, case-insensitive) |
+| POST | `/api/register` | Create account with first/last name (409 if the username is taken, case-insensitive) |
 | GET | `/api/username-available?username=` | Live availability check |
 | POST | `/api/login`, `/api/logout` | Session login / logout. 5 wrong passwords lock the account for 24 hours (423) |
 | GET | `/api/me` | Current user |
+| GET | `/api/profile` | Name, username, account creation date and plan count |
 | POST | `/api/change-username` | Change username (same rules as registration, requires the current password) |
 | POST | `/api/change-password` | Change password (requires the current password) |
 | GET / POST | `/api/plans` | List / create the user's plans |

@@ -439,16 +439,106 @@ select:focus {
   font-size: 1.5rem;
 }
 
-.profile h2 {
-  margin: 24px 0 14px;
+.profile-head p {
+  margin: 0;
 }
 
-.profile-form {
-  max-width: 420px;
+.profile-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 22px 0;
 }
 
-.profile-form .actions {
-  justify-content: flex-start;
+.profile-details div {
+  padding: 12px 14px;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.profile-details dt {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.profile-details dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.profile-actions #profile-close-btn {
+  margin-left: auto;
+}
+
+/* ---------- Popups ---------- */
+.modal {
+  width: min(440px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-lg);
+}
+
+.modal[open] {
+  animation: modal-in 0.25s var(--ease) backwards;
+}
+
+.modal::backdrop {
+  background: rgba(15, 20, 32, 0.55);
+  backdrop-filter: blur(2px);
+  animation: fade-in 0.25s var(--ease) backwards;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.fields:disabled {
+  opacity: 0.6;
+}
+
+.form-success {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--ok);
+  font-size: 0.9rem;
+  font-weight: 500;
+  animation: fade-up 0.3s var(--ease) backwards;
+}
+
+.name-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 .layout {
@@ -912,6 +1002,13 @@ tfoot td {
   to {
     opacity: 0;
     transform: translateX(12px);
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
   }
 }
 

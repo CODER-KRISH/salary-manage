@@ -5,6 +5,7 @@ Run from the project root:  .venv/Scripts/python server/app.py
 import os
 import re
 import secrets
+import unicodedata
 from functools import wraps
 from pathlib import Path
 
@@ -21,6 +22,7 @@ PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
 
 CATEGORIES = {"fixed", "investment", "savings", "consumption", "buffer"}
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,30}$")
+MAX_NAME = 50
 MIN_PASSWORD = 8
 MAX_ITEMS = 50
 MAX_LOGIN_ATTEMPTS = 5
@@ -129,6 +131,23 @@ def validate_new_username(username, except_user_id=None):
         raise ApiError(taken_message(username), 409)
 
 
+def is_valid_name(name):
+    """Letters in any script (incl. combining marks, e.g. Devanagari vowel signs), plus
+    spaces, apostrophes, dots and hyphens; must start with a letter."""
+    if unicodedata.category(name[0])[0] != "L":
+        return False
+    return all(unicodedata.category(ch)[0] in "LM" or ch in " '.-" for ch in name)
+
+
+def clean_name(value, label):
+    name = " ".join(str(value or "").split())  # trim and collapse inner spaces
+    if not name:
+        raise ApiError(f"{label} is required.")
+    if len(name) > MAX_NAME or not is_valid_name(name):
+        raise ApiError(f"{label} may only contain letters, spaces, apostrophes, dots and hyphens (max {MAX_NAME}).")
+    return name
+
+
 def validate_new_password(password):
     if len(password) < MIN_PASSWORD:
         raise ApiError(f"Password must be at least {MIN_PASSWORD} characters.")
@@ -160,13 +179,16 @@ def register():
     username = str(data.get("username", "")).strip()
     password = str(data.get("password", ""))
 
+    first_name = clean_name(data.get("first_name"), "First name")
+    last_name = clean_name(data.get("last_name"), "Last name")
     validate_new_username(username)
     validate_new_password(password)
 
     try:
         row = get_db().execute(
-            "INSERT INTO users (username, password_hash) VALUES (%s, %s) RETURNING id, username, session_version",
-            (username, generate_password_hash(password)),
+            """INSERT INTO users (username, password_hash, first_name, last_name) VALUES (%s, %s, %s, %s)
+               RETURNING id, username, session_version""",
+            (username, generate_password_hash(password), first_name, last_name),
         ).fetchone()
     except errors.UniqueViolation:  # someone registered the same name in the meantime
         raise ApiError(taken_message(username), 409)
@@ -224,6 +246,19 @@ def me():
     if not session_valid():
         return jsonify(username=None)
     return jsonify(username=session["username"])
+
+
+@app.get("/api/profile")
+@login_required
+def profile():
+    row = get_db().execute(
+        """SELECT u.username, u.first_name, u.last_name, u.created_at,
+                  (SELECT COUNT(*) FROM plans p WHERE p.user_id = u.id) AS plan_count
+             FROM users u WHERE u.id = %s""",
+        (session["user_id"],),
+    ).fetchone()
+    row["created_at"] = row["created_at"].isoformat()
+    return jsonify(row)
 
 
 @app.post("/api/change-username")

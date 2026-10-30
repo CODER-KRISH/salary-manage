@@ -37,6 +37,14 @@
       </form>
 
       <form id="register-form" class="stack" autocomplete="off" hidden>
+        <div class="name-row">
+          <label>First name
+            <input name="first_name" autocomplete="given-name" maxlength="50" required>
+          </label>
+          <label>Last name
+            <input name="last_name" autocomplete="family-name" maxlength="50" required>
+          </label>
+        </div>
         <label>Username
           <input name="username" autocomplete="username" minlength="3" maxlength="30" required>
           <span class="hint" id="username-hint">3–30 characters: letters, numbers, dot, dash or underscore.</span>
@@ -150,43 +158,30 @@
             <span class="avatar avatar-lg" id="profile-avatar"></span>
             <div>
               <p class="eyebrow">Profile</p>
-              <h1 id="profile-name"></h1>
+              <h1 id="profile-greeting">Hello</h1>
+              <p class="muted" id="profile-handle"></p>
             </div>
           </div>
 
-          <h2>Change username</h2>
-          <form id="username-form" class="stack profile-form" autocomplete="off">
-            <label>New username
-              <input name="username" autocomplete="username" minlength="3" maxlength="30" required>
-              <span class="hint" id="new-username-hint">3–30 characters: letters, numbers, dot, dash or underscore.</span>
-            </label>
-            <label>Current password
-              <input name="current" type="password" autocomplete="current-password" required>
-            </label>
-            <p class="form-error" hidden></p>
-            <div class="actions">
-              <button type="submit" class="btn btn-primary">Update username</button>
-            </div>
-          </form>
+          <dl class="profile-details">
+            <div><dt>First name</dt><dd id="pd-first">—</dd></div>
+            <div><dt>Last name</dt><dd id="pd-last">—</dd></div>
+            <div><dt>Username</dt><dd id="pd-username">—</dd></div>
+            <div><dt>Account created</dt><dd id="pd-created">—</dd></div>
+            <div><dt>Saved plans</dt><dd id="pd-plans">—</dd></div>
+          </dl>
 
-          <h2>Change password</h2>
-          <form id="password-form" class="stack profile-form" autocomplete="off">
-            <label>Current password
-              <input name="current" type="password" autocomplete="current-password" required>
-            </label>
-            <label>New password
-              <input name="password" type="password" autocomplete="new-password" minlength="8" required>
-              <span class="hint">At least 8 characters, different from your current password.</span>
-            </label>
-            <label>Confirm new password
-              <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
-            </label>
-            <p class="form-error" hidden></p>
-            <div class="actions">
-              <button type="button" class="btn btn-ghost" id="profile-close-btn">Back</button>
-              <button type="submit" class="btn btn-primary">Update password</button>
-            </div>
-          </form>
+          <div class="profile-actions">
+            <button type="button" class="btn btn-outline" id="open-username-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+              Change username
+            </button>
+            <button type="button" class="btn btn-outline" id="open-password-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              Change password
+            </button>
+            <button type="button" class="btn btn-ghost" id="profile-close-btn">Back</button>
+          </div>
         </div>
 
         <!-- Plan editor -->
@@ -219,6 +214,58 @@
       </section>
     </main>
   </div>
+
+  <!-- ===== Popups ===== -->
+  <dialog id="username-dialog" class="modal" aria-labelledby="username-dialog-title">
+    <form id="username-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="username-dialog-title">Change username</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <fieldset class="fields stack">
+        <label>New username
+          <input name="username" autocomplete="username" minlength="3" maxlength="30" required>
+          <span class="hint" id="new-username-hint">3–30 characters: letters, numbers, dot, dash or underscore.</span>
+        </label>
+        <label>Current password
+          <input name="current" type="password" autocomplete="current-password" required>
+        </label>
+      </fieldset>
+      <p class="form-error" hidden></p>
+      <p class="form-success" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Update username</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="password-dialog" class="modal" aria-labelledby="password-dialog-title">
+    <form id="password-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="password-dialog-title">Change password</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <fieldset class="fields stack">
+        <label>Current password
+          <input name="current" type="password" autocomplete="current-password" required>
+        </label>
+        <label>New password
+          <input name="password" type="password" autocomplete="new-password" minlength="8" required>
+          <span class="hint">At least 8 characters, different from your current password.</span>
+        </label>
+        <label>Confirm new password
+          <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
+        </label>
+      </fieldset>
+      <p class="form-error" hidden></p>
+      <p class="form-success" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Update password</button>
+      </div>
+    </form>
+  </dialog>
 
   <template id="row-template">
     <div class="row">
