@@ -4,6 +4,7 @@ Run from the project root:  .venv/Scripts/python server/app.py
 """
 import base64
 import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -15,6 +16,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory, session
 from psycopg import errors
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 load_dotenv(Path(__file__).with_name(".env"))
@@ -33,6 +35,7 @@ LOCKOUT_HOURS = 24
 # No 0/O, 1/I/L: easy to read back from paper. 16 characters = 80 random bits.
 RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 RECOVERY_LENGTH = 16
+FIND_ACCOUNT_LIMIT = 10  # wrong recovery codes per IP address per hour on "forgot username"
 
 # The salary splits that used to be hard-coded in script.js; users can import them.
 SAMPLE_PLANS = {
@@ -55,6 +58,8 @@ SAMPLE_PLANS = {
 }
 
 app = Flask(__name__, static_folder=None)
+# Render sits behind one proxy: take the client IP from the X-Forwarded-For entry it adds.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
 secret = os.environ.get("SECRET_KEY")
 if not secret:
     print("WARNING: SECRET_KEY not set in server/.env - using a random key; logins reset on every restart.")
@@ -70,6 +75,7 @@ app.teardown_appcontext(close_db)
 
 # Encrypts stored recovery codes. Derived from SECRET_KEY, so keep that key unchanged in production.
 fernet = Fernet(base64.urlsafe_b64encode(hashlib.sha256(b"recovery-code:" + secret.encode()).digest()))
+LOOKUP_KEY = hashlib.sha256(b"recovery-lookup:" + secret.encode()).digest()
 
 
 class ApiError(Exception):
@@ -167,15 +173,46 @@ def normalize_code(code):
     return re.sub(r"[\s-]", "", str(code or "")).upper()
 
 
+def recovery_lookup(code):
+    """Deterministic, keyed fingerprint of a code: lets us find the account without storing the code."""
+    return hmac.new(LOOKUP_KEY, normalize_code(code).encode(), hashlib.sha256).hexdigest()
+
+
 def set_recovery_code(db, user_id):
     """Give the user a new recovery code; any previous code stops working."""
     code = new_recovery_code()
     db.execute(
-        """UPDATE users SET recovery_hash = %s, recovery_enc = %s, recovery_failed = 0, recovery_locked_until = NULL
+        """UPDATE users SET recovery_hash = %s, recovery_enc = %s, recovery_lookup = %s,
+                            recovery_failed = 0, recovery_locked_until = NULL
             WHERE id = %s""",
-        (generate_password_hash(normalize_code(code)), fernet.encrypt(code.encode()).decode(), user_id),
+        (generate_password_hash(normalize_code(code)), fernet.encrypt(code.encode()).decode(),
+         recovery_lookup(code), user_id),
     )
     return code
+
+
+def backfill_recovery_lookups(db):
+    """Codes created before recovery_lookup existed: compute it from the encrypted copy."""
+    rows = db.execute(
+        "SELECT id, recovery_enc FROM users WHERE recovery_enc IS NOT NULL AND recovery_lookup IS NULL"
+    ).fetchall()
+    for row in rows:
+        try:
+            code = fernet.decrypt(row["recovery_enc"].encode()).decode()
+        except InvalidToken:
+            continue
+        db.execute("UPDATE users SET recovery_lookup = %s WHERE id = %s", (recovery_lookup(code), row["id"]))
+    return len(rows)
+
+
+def find_user_by_code(db, code):
+    query = "SELECT first_name, last_name, username, recovery_hash FROM users WHERE recovery_lookup = %s"
+    row = db.execute(query, (recovery_lookup(code),)).fetchone()
+    if row is None and backfill_recovery_lookups(db):
+        row = db.execute(query, (recovery_lookup(code),)).fetchone()
+    if row is None or not check_password_hash(row["recovery_hash"], normalize_code(code)):
+        return None
+    return row
 
 
 def require_current_password(db, password):
@@ -334,6 +371,27 @@ def regenerate_recovery_code():
     db = get_db()
     require_current_password(db, json_body().get("current_password"))
     return jsonify(recovery_code=set_recovery_code(db, session["user_id"]))
+
+
+@app.post("/api/find-account")
+def find_account():
+    """Forgot username: the recovery code alone shows whose account it is.
+    Passwords are stored one-way (hashed), so they can never be shown; the user sets a new one instead."""
+    db = get_db()
+    ip = request.remote_addr or "unknown"
+    tries = db.execute(
+        "SELECT COUNT(*) AS n FROM recovery_attempts WHERE ip = %s AND created_at > now() - interval '1 hour'", (ip,)
+    ).fetchone()["n"]
+    if tries >= FIND_ACCOUNT_LIMIT:
+        raise ApiError("Too many wrong recovery codes. Please try again in an hour.", 429)
+
+    row = find_user_by_code(db, json_body().get("recovery_code"))
+    if row is None:
+        db.execute("INSERT INTO recovery_attempts (ip) VALUES (%s)", (ip,))
+        db.execute("DELETE FROM recovery_attempts WHERE created_at < now() - interval '1 day'")
+        left = FIND_ACCOUNT_LIMIT - tries - 1
+        raise ApiError(f"This recovery code is not valid. {left} attempt{'s' if left != 1 else ''} left.", 401)
+    return jsonify(first_name=row["first_name"], last_name=row["last_name"], username=row["username"])
 
 
 @app.post("/api/forgot-password")

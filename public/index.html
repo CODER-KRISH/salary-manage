@@ -33,7 +33,7 @@
           <input name="password" type="password" autocomplete="current-password" required>
         </label>
         <div class="row-end">
-          <button type="button" class="link-btn" id="forgot-btn">Forgot password?</button>
+          <button type="button" class="link-btn" id="forgot-btn">Forgot username or password?</button>
         </div>
         <p class="form-error" hidden></p>
         <button type="submit" class="btn btn-primary btn-block">Log in</button>
@@ -317,30 +317,43 @@
   <dialog id="forgot-dialog" class="modal" aria-labelledby="forgot-dialog-title">
     <form id="forgot-form" class="stack" autocomplete="off">
       <div class="modal-head">
-        <h2 id="forgot-dialog-title">Forgot password</h2>
+        <h2 id="forgot-dialog-title">Forgot username or password</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
-      <fieldset class="fields stack">
-        <p class="muted small">Enter your username and the recovery code you saved when you created your account.</p>
-        <label>Username
-          <input name="username" autocomplete="username" required>
-        </label>
+
+      <!-- Step 1: the recovery code identifies the account -->
+      <fieldset class="fields stack" id="forgot-step1">
+        <p class="muted small">Enter the recovery code you saved when you created your account.</p>
         <label>Recovery code
           <input name="code" class="code-input" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" required>
         </label>
-        <label>New password
-          <input name="password" type="password" autocomplete="new-password" minlength="8" required>
-          <span class="hint">At least 8 characters.</span>
-        </label>
-        <label>Confirm new password
-          <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
-        </label>
       </fieldset>
+
+      <!-- Step 2: show the account, optionally set a new password -->
+      <div class="stack" id="forgot-step2" hidden>
+        <dl class="profile-details found-account">
+          <div><dt>First name</dt><dd id="found-first">—</dd></div>
+          <div><dt>Last name</dt><dd id="found-last">—</dd></div>
+          <div class="wide"><dt>Username</dt><dd id="found-username">—</dd></div>
+        </dl>
+        <p class="note">🔒 Your password can't be shown: it is stored in a one-way encrypted form that nobody can read,
+          not even us. Choose a new password below, or close this window if you only needed your username.</p>
+        <fieldset class="fields stack">
+          <label>New password
+            <input name="password" type="password" autocomplete="new-password" minlength="8">
+            <span class="hint">At least 8 characters.</span>
+          </label>
+          <label>Confirm new password
+            <input name="confirm" type="password" autocomplete="new-password" minlength="8">
+          </label>
+        </fieldset>
+      </div>
+
       <p class="form-error" hidden></p>
       <p class="form-success" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">Reset password</button>
+        <button type="submit" class="btn btn-primary" id="forgot-submit">Find my account</button>
       </div>
     </form>
   </dialog>

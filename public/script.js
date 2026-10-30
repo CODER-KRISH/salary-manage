@@ -25,7 +25,7 @@ async function api(path, options = {}) {
   const data = await response.json().catch(() => ({}));
   // 401 means "not logged in" (e.g. logged out on another device), except for the
   // login and forgot-password forms, where it means wrong credentials.
-  if (response.status === 401 && path !== "/api/login" && path !== "/api/forgot-password") {
+  if (response.status === 401 && !["/api/login", "/api/forgot-password", "/api/find-account"].includes(path)) {
     showAuth();
   }
   if (!response.ok) {
@@ -509,7 +509,7 @@ function openDialog(dialog, prefill) {
   form.reset();
   setError(form, "");
   setSuccess(form, "");
-  form.querySelector(".fields").disabled = false;
+  form.querySelectorAll(".fields").forEach((fields) => (fields.disabled = false));
   form.querySelectorAll("[type=submit]").forEach((btn) => (btn.hidden = false));
   form.querySelector(".actions [data-close]").textContent = "Cancel";
   setHint(newUsernameHint, USERNAME_RULES);
@@ -522,7 +522,7 @@ function openDialog(dialog, prefill) {
 function showDialogSuccess(form, text) {
   setError(form, "");
   setSuccess(form, text);
-  form.querySelector(".fields").disabled = true;
+  form.querySelectorAll(".fields").forEach((fields) => (fields.disabled = true));
   form.querySelectorAll("[type=submit]").forEach((btn) => (btn.hidden = true));
   const close = form.querySelector(".actions [data-close]");
   close.textContent = "Close";
@@ -539,7 +539,11 @@ $("open-username-btn").addEventListener("click", () => openDialog(usernameDialog
 $("open-recovery-btn").addEventListener("click", openRecoveryDialog);
 $("recovery-notice-btn").addEventListener("click", openRecoveryDialog);
 $("forgot-btn").addEventListener("click", () =>
-  openDialog(forgotDialog, (form) => (form.username.value = $("login-form").username.value.trim()))
+  openDialog(forgotDialog, () => {
+    foundAccount = null;
+    $("forgot-step2").hidden = true;
+    $("forgot-submit").textContent = "Find my account";
+  })
 );
 $("open-password-btn").addEventListener("click", () => openDialog(passwordDialog));
 
@@ -658,9 +662,48 @@ $("recovery-form").addEventListener("submit", (event) => {
   );
 });
 
+// Forgot username or password: step 1 finds the account from the recovery code,
+// step 2 shows it and can set a new password.
+let foundAccount = null;
+
+async function findAccount(form) {
+  setError(form, "");
+  const submit = $("forgot-submit");
+  submit.disabled = true;
+  try {
+    foundAccount = await api("/api/find-account", {
+      method: "POST",
+      body: JSON.stringify({ recovery_code: form.code.value }),
+    });
+  } catch (err) {
+    setError(form, err.message);
+    return;
+  } finally {
+    submit.disabled = false;
+  }
+  $("found-first").textContent = foundAccount.first_name || "Not set";
+  $("found-last").textContent = foundAccount.last_name || "Not set";
+  $("found-username").textContent = foundAccount.username;
+  $("forgot-step1").disabled = true;
+  $("forgot-step2").hidden = false;
+  submit.textContent = "Set new password";
+  form.querySelector(".actions [data-close]").textContent = "Close";
+  // Ready to log in with the username, whether or not a new password is set.
+  $("login-form").username.value = foundAccount.username;
+  form.password.focus();
+}
+
 $("forgot-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target;
+  if (!foundAccount) {
+    findAccount(form);
+    return;
+  }
+  if (form.password.value.length < 8) {
+    setError(form, "Password must be at least 8 characters.");
+    return;
+  }
   if (form.password.value !== form.confirm.value) {
     setError(form, "New passwords do not match.");
     return;
@@ -671,16 +714,14 @@ $("forgot-form").addEventListener("submit", (event) => {
       api("/api/forgot-password", {
         method: "POST",
         body: JSON.stringify({
-          username: form.username.value.trim(),
+          username: foundAccount.username,
           recovery_code: form.code.value,
           new_password: form.password.value,
         }),
       }),
     () => {
-      const login = $("login-form");
-      login.username.value = form.username.value.trim();
-      login.password.value = "";
-      return "Your password has been changed and you were logged out everywhere. Log in with your new password.";
+      $("login-form").password.value = "";
+      return `Password changed for “${foundAccount.username}”. You were logged out everywhere; log in with your new password.`;
     }
   );
 });

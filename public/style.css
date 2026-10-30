@@ -646,6 +646,15 @@ select:focus {
   accent-color: var(--accent);
 }
 
+.found-account {
+  margin: 0;
+  grid-template-columns: 1fr 1fr;
+}
+
+.found-account .wide {
+  grid-column: 1 / -1;
+}
+
 .name-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

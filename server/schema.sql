@@ -24,6 +24,18 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_hash TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_enc TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_failed INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_locked_until TIMESTAMPTZ;
+-- HMAC fingerprint of the code, so an account can be found from the code alone
+-- ("forgot username"). Filled in automatically for codes created before this column existed.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_lookup CHAR(64);
+CREATE UNIQUE INDEX IF NOT EXISTS users_recovery_lookup_idx ON users (recovery_lookup);
+
+-- Wrong codes entered on "forgot username", per IP address (there is no account to lock).
+CREATE TABLE IF NOT EXISTS recovery_attempts (
+  id         SERIAL PRIMARY KEY,
+  ip         VARCHAR(64) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS recovery_attempts_ip_idx ON recovery_attempts (ip, created_at);
 
 -- Usernames are unique regardless of case ("Krish" and "krish" clash).
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username));

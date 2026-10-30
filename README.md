@@ -42,6 +42,7 @@ server/schema.sql  Tables: users, plans, plan_items (created automatically on st
 | POST | `/api/update-name` | Change first/last name |
 | POST | `/api/recovery-code` | Show the recovery code again (requires the current password) |
 | POST | `/api/recovery-code/new` | Replace the recovery code (requires the current password) |
+| POST | `/api/find-account` | Forgot username: recovery code → first/last name and username (10 wrong codes per IP per hour). Passwords are hashed and can never be shown |
 | POST | `/api/forgot-password` | Set a new password with username + recovery code; 5 wrong codes lock recovery for 24 hours |
 | POST | `/api/change-username` | Change username (same rules as registration, requires the current password) |
 | POST | `/api/change-password` | Change password (requires the current password) |
