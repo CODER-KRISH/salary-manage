@@ -23,7 +23,9 @@ async function api(path, options = {}) {
     credentials: "same-origin",
   });
   const data = await response.json().catch(() => ({}));
-  if (response.status === 401 && path !== "/api/login") {
+  // 401 means "not logged in" (e.g. logged out on another device), except for the
+  // login and forgot-password forms, where it means wrong credentials.
+  if (response.status === 401 && path !== "/api/login" && path !== "/api/forgot-password") {
     showAuth();
   }
   if (!response.ok) {
@@ -94,28 +96,10 @@ function showAuth() {
   $("auth-view").hidden = false;
 }
 
-function setSuccess(form, text) {
-  const box = form.querySelector(".form-success");
-  box.textContent = text || "";
-  box.hidden = !text;
-}
-
 function switchTab(name) {
-  document.querySelector(".tabs").hidden = name === "reset";
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
   $("login-form").hidden = name !== "login";
   $("register-form").hidden = name !== "register";
-  $("reset-form").hidden = name !== "reset";
-  setSuccess($("login-form"), "");
-}
-
-// Show a message on the login screen (after a password reset or an email link).
-function loginMessage(text, ok = true) {
-  switchTab("login");
-  showAuth();
-  const form = $("login-form");
-  setSuccess(form, ok ? text : "");
-  setError(form, ok ? "" : text);
 }
 
 document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
@@ -194,14 +178,14 @@ registerForm.addEventListener("submit", async (event) => {
       body: JSON.stringify({
         first_name: form.first_name.value,
         last_name: form.last_name.value,
-        email: form.email.value,
         username: form.username.value,
         password: form.password.value,
       }),
     });
     form.reset();
     usernameHint.className = "hint";
-    startApp(user.username);
+    await startApp(user.username);
+    showNewRecoveryCode(user.recovery_code, user.username);
   } catch (err) {
     setError(form, err.message);
   }
@@ -404,7 +388,8 @@ $("delete-btn").addEventListener("click", async () => {
 // ---------- Profile ----------
 
 const nameDialog = $("name-dialog");
-const emailDialog = $("email-dialog");
+const recoveryDialog = $("recovery-dialog");
+const newCodeDialog = $("new-code-dialog");
 const forgotDialog = $("forgot-dialog");
 const usernameDialog = $("username-dialog");
 const passwordDialog = $("password-dialog");
@@ -434,63 +419,37 @@ function renderProfile(user) {
   $("pd-first").textContent = user.first_name || "Not set";
   $("pd-last").textContent = user.last_name || "Not set";
   $("pd-username").textContent = user.username;
-  $("pd-email").textContent = user.email || "Not set";
-  const status = $("pd-email-status");
-  status.textContent = !user.email ? "" : user.email_verified ? "✓ Confirmed" : "Not confirmed";
-  status.className = "status " + (user.email_verified ? "ok" : "warn");
-  status.hidden = !user.email;
-  profileUser = user;
-  renderEmailNotice(user);
   $("pd-created").textContent = new Date(user.created_at).toLocaleDateString("en-IN", { dateStyle: "long" });
   $("pd-plans").textContent = user.plan_count;
+  $("pd-recovery").textContent = user.has_recovery_code ? "✓ Saved" : "Not created";
+  $("recovery-notice").hidden = user.has_recovery_code;
+  profileUser = user;
 }
 
 let profileUser = null;
 
-function renderEmailNotice(user) {
-  const notice = $("email-notice");
-  const button = $("email-notice-btn");
-  notice.hidden = Boolean(user.email && user.email_verified);
-  if (!user.email) {
-    $("email-notice-text").textContent = "Add an email address so you can reset your password if you ever forget it.";
-    button.textContent = "Add email";
-  } else if (!user.email_verified) {
-    $("email-notice-text").textContent = `Confirm your email: we sent a link to ${user.email}. Only a confirmed email can reset your password.`;
-    button.textContent = "Resend email";
-  }
-}
-
-$("email-notice-btn").addEventListener("click", async () => {
-  if (!profileUser || !profileUser.email) {
-    openDialog(emailDialog);
-    return;
-  }
-  try {
-    await api("/api/resend-verification", { method: "POST" });
-    toast(`Confirmation email sent to ${profileUser.email}.`);
-  } catch (err) {
-    toast(err.message);
-  }
-});
-
 $("profile-btn").addEventListener("click", openProfile);
 $("profile-close-btn").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));
+
+function setSuccess(form, text) {
+  const box = form.querySelector(".form-success");
+  box.textContent = text || "";
+  box.hidden = !text;
+}
 
 // Reset a popup to its empty state and open it.
 function openDialog(dialog, prefill) {
   const form = dialog.querySelector("form");
   form.reset();
-  if (prefill) prefill(form);
   setError(form, "");
   setSuccess(form, "");
   form.querySelector(".fields").disabled = false;
-  form.querySelector("[type=submit]").hidden = false;
+  form.querySelectorAll("[type=submit]").forEach((btn) => (btn.hidden = false));
   form.querySelector(".actions [data-close]").textContent = "Cancel";
   setHint(newUsernameHint, USERNAME_RULES);
+  if (prefill) prefill(form);
   dialog.showModal();
-  const first = form.querySelector("input");
-  first.focus();
-  first.select();
+  form.querySelector("input").focus();
 }
 
 // After a successful change: show the message, lock the fields, offer only "Close".
@@ -498,7 +457,7 @@ function showDialogSuccess(form, text) {
   setError(form, "");
   setSuccess(form, text);
   form.querySelector(".fields").disabled = true;
-  form.querySelector("[type=submit]").hidden = true;
+  form.querySelectorAll("[type=submit]").forEach((btn) => (btn.hidden = true));
   const close = form.querySelector(".actions [data-close]");
   close.textContent = "Close";
   close.focus();
@@ -510,14 +469,15 @@ $("open-name-btn").addEventListener("click", () =>
     form.last_name.value = (profileUser && profileUser.last_name) || "";
   })
 );
-$("open-email-btn").addEventListener("click", () => openDialog(emailDialog));
 $("open-username-btn").addEventListener("click", () => openDialog(usernameDialog));
+$("open-recovery-btn").addEventListener("click", openRecoveryDialog);
+$("recovery-notice-btn").addEventListener("click", openRecoveryDialog);
 $("forgot-btn").addEventListener("click", () =>
-  openDialog(forgotDialog, (form) => (form.login.value = $("login-form").username.value.trim()))
+  openDialog(forgotDialog, (form) => (form.username.value = $("login-form").username.value.trim()))
 );
 $("open-password-btn").addEventListener("click", () => openDialog(passwordDialog));
 
-[nameDialog, emailDialog, forgotDialog, usernameDialog, passwordDialog].forEach((dialog) => {
+[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog].forEach((dialog) => {
   dialog.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
   // Clicking the dimmed backdrop (outside the box) closes the popup.
   dialog.addEventListener("click", (event) => {
@@ -528,15 +488,15 @@ $("open-password-btn").addEventListener("click", () => openDialog(passwordDialog
 async function submitDialog(form, request, successText) {
   setError(form, "");
   setSuccess(form, "");
-  const submit = form.querySelector("[type=submit]");
-  submit.disabled = true;
+  const buttons = form.querySelectorAll("[type=submit]");
+  buttons.forEach((btn) => (btn.disabled = true));
   try {
     const result = await request();
     showDialogSuccess(form, successText(result));
   } catch (err) {
     setError(form, err.message);
   } finally {
-    submit.disabled = false;
+    buttons.forEach((btn) => (btn.disabled = false));
   }
 }
 
@@ -557,19 +517,77 @@ $("name-form").addEventListener("submit", (event) => {
   );
 });
 
-$("email-form").addEventListener("submit", (event) => {
+// ---------- Recovery code ----------
+
+function fillCodeBox(container, code, username) {
+  container.querySelector("[data-code]").textContent = code;
+  container.querySelector("[data-copy]").onclick = async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(code);
+      button.textContent = "Copied ✓";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Copy"), 2000);
+  };
+  container.querySelector("[data-download]").onclick = () => {
+    const text =
+      `Salary Manager - recovery code\n\nUsername: ${username}\nRecovery code: ${code}\n\n` +
+      "Keep this file safe. Use it on the login page under \"Forgot password?\" to set a new password.\n";
+    const link = el("a", {
+      href: URL.createObjectURL(new Blob([text], { type: "text/plain" })),
+      download: "salary-manager-recovery-code.txt",
+    });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+}
+
+// Right after registration. Cannot be dismissed until the user confirms they saved the code.
+function showNewRecoveryCode(code, username) {
+  const form = $("new-code-form");
+  form.reset();
+  fillCodeBox(form, code, username);
+  newCodeDialog.showModal();
+}
+
+newCodeDialog.addEventListener("cancel", (event) => event.preventDefault()); // ignore Esc
+$("new-code-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  newCodeDialog.close();
+  toast("Welcome! Your account is ready.");
+});
+
+function openRecoveryDialog() {
+  const hasCode = Boolean(profileUser && profileUser.has_recovery_code);
+  openDialog(recoveryDialog, (form) => {
+    form.querySelector(".recovery-result").hidden = true;
+    $("recovery-intro").textContent = hasCode
+      ? "Enter your password to see your recovery code, or generate a new one (the old code then stops working)."
+      : "Enter your password to create your recovery code.";
+    $("recovery-show-btn").hidden = !hasCode;
+    $("recovery-new-btn").textContent = hasCode ? "Generate new code" : "Create code";
+  });
+}
+
+$("recovery-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target;
+  const makeNew = event.submitter && event.submitter.value === "new";
   submitDialog(
     form,
     () =>
-      api("/api/change-email", {
+      api(makeNew ? "/api/recovery-code/new" : "/api/recovery-code", {
         method: "POST",
-        body: JSON.stringify({ email: form.email.value.trim(), current_password: form.current.value }),
+        body: JSON.stringify({ current_password: form.current.value }),
       }),
     (result) => {
-      loadProfile();
-      return `Email changed to ${result.email}. We sent a confirmation link there; click it to confirm the address.`;
+      const box = form.querySelector(".recovery-result");
+      fillCodeBox(box, result.recovery_code, currentUsername);
+      box.hidden = false;
+      if (makeNew) loadProfile();
+      return makeNew ? "New recovery code created. Your old code no longer works." : "This is your recovery code.";
     }
   );
 });
@@ -577,50 +595,29 @@ $("email-form").addEventListener("submit", (event) => {
 $("forgot-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target;
-  submitDialog(
-    form,
-    () => api("/api/forgot-password", { method: "POST", body: JSON.stringify({ login: form.login.value.trim() }) }),
-    (result) => result.message
-  );
-});
-
-// ---------- Links from emails (?reset=… / ?verify=…) ----------
-
-let resetToken = null;
-
-$("reset-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.target;
-  setError(form, "");
   if (form.password.value !== form.confirm.value) {
-    setError(form, "Passwords do not match.");
+    setError(form, "New passwords do not match.");
     return;
   }
-  try {
-    await api("/api/reset-password", {
-      method: "POST",
-      body: JSON.stringify({ token: resetToken, new_password: form.password.value }),
-    });
-    form.reset();
-    resetToken = null;
-    loginMessage("Your password has been changed. Log in with your new password.");
-  } catch (err) {
-    setError(form, err.message);
-  }
+  submitDialog(
+    form,
+    () =>
+      api("/api/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({
+          username: form.username.value.trim(),
+          recovery_code: form.code.value,
+          new_password: form.password.value,
+        }),
+      }),
+    () => {
+      const login = $("login-form");
+      login.username.value = form.username.value.trim();
+      login.password.value = "";
+      return "Your password has been changed and you were logged out everywhere. Log in with your new password.";
+    }
+  );
 });
-
-$("reset-back-btn").addEventListener("click", () => {
-  resetToken = null;
-  switchTab("login");
-});
-
-// Read a one-time token from the URL and remove it, so it does not stay in the address bar or history.
-function takeUrlToken(name) {
-  const params = new URLSearchParams(location.search);
-  const token = params.get(name);
-  if (token) history.replaceState(null, "", location.pathname);
-  return token;
-}
 
 usernameForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -769,35 +766,10 @@ editor.addEventListener("submit", async (event) => {
 // ---------- Boot ----------
 
 (async function boot() {
-  resetToken = takeUrlToken("reset");
-  if (resetToken) {
-    switchTab("reset");
-    showAuth();
-    $("reset-form").password.focus();
-    return;
-  }
-
-  let notice = null;
-  const verifyToken = takeUrlToken("verify");
-  if (verifyToken) {
-    try {
-      await api("/api/verify-email", { method: "POST", body: JSON.stringify({ token: verifyToken }) });
-      notice = { text: "Your email address is confirmed. ✓", ok: true };
-    } catch (err) {
-      notice = { text: err.message, ok: false };
-    }
-  }
-
   try {
     const me = await api("/api/me");
-    if (me.username) {
-      await startApp(me.username);
-      if (notice) toast(notice.text);
-    } else if (notice) {
-      loginMessage(notice.text, notice.ok);
-    } else {
-      showAuth();
-    }
+    if (me.username) startApp(me.username);
+    else showAuth();
   } catch {
     $("loading").textContent = "Cannot reach the server. Is it running? (python server/app.py)";
   }

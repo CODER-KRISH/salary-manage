@@ -26,8 +26,7 @@
       </div>
 
       <form id="login-form" class="stack" autocomplete="on">
-        <p class="form-success" hidden></p>
-        <label>Username or email
+        <label>Username
           <input name="username" autocomplete="username" required>
         </label>
         <label>Password
@@ -40,24 +39,6 @@
         <button type="submit" class="btn btn-primary btn-block">Log in</button>
       </form>
 
-      <!-- Opened from the link in the reset email (/?reset=...) -->
-      <form id="reset-form" class="stack" autocomplete="off" hidden>
-        <div>
-          <h2 class="form-title">Choose a new password</h2>
-          <p class="muted small">After saving you will be logged out everywhere and can log in with the new password.</p>
-        </div>
-        <label>New password
-          <input name="password" type="password" autocomplete="new-password" minlength="8" required>
-          <span class="hint">At least 8 characters.</span>
-        </label>
-        <label>Confirm new password
-          <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
-        </label>
-        <p class="form-error" hidden></p>
-        <button type="submit" class="btn btn-primary btn-block">Save new password</button>
-        <button type="button" class="link-btn" id="reset-back-btn">Back to log in</button>
-      </form>
-
       <form id="register-form" class="stack" autocomplete="off" hidden>
         <div class="name-row">
           <label>First name
@@ -67,10 +48,6 @@
             <input name="last_name" autocomplete="family-name" maxlength="50" required>
           </label>
         </div>
-        <label>Email
-          <input name="email" type="email" autocomplete="email" maxlength="254" required>
-          <span class="hint">Used to reset your password if you ever forget it.</span>
-        </label>
         <label>Username
           <input name="username" autocomplete="username" minlength="3" maxlength="30" required>
           <span class="hint" id="username-hint">3–30 characters: letters, numbers, dot, dash or underscore.</span>
@@ -193,14 +170,14 @@
             <div><dt>First name</dt><dd id="pd-first">—</dd></div>
             <div><dt>Last name</dt><dd id="pd-last">—</dd></div>
             <div><dt>Username</dt><dd id="pd-username">—</dd></div>
-            <div><dt>Email</dt><dd><span id="pd-email">—</span> <span class="status" id="pd-email-status"></span></dd></div>
             <div><dt>Account created</dt><dd id="pd-created">—</dd></div>
             <div><dt>Saved plans</dt><dd id="pd-plans">—</dd></div>
+            <div><dt>Recovery code</dt><dd id="pd-recovery">—</dd></div>
           </dl>
 
-          <div class="notice" id="email-notice" hidden>
-            <span id="email-notice-text"></span>
-            <button type="button" class="btn btn-secondary btn-sm" id="email-notice-btn"></button>
+          <div class="notice" id="recovery-notice" hidden>
+            <span>You don't have a recovery code yet. Without one you cannot reset your password if you forget it.</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="recovery-notice-btn">Create code</button>
           </div>
 
           <div class="profile-actions">
@@ -208,9 +185,9 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               Edit name
             </button>
-            <button type="button" class="btn btn-outline" id="open-email-btn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-              Change email
+            <button type="button" class="btn btn-outline" id="open-recovery-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8"/><path d="m17 6 3 3"/><path d="m15 8 2 2"/></svg>
+              Recovery code
             </button>
             <button type="button" class="btn btn-outline" id="open-username-btn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
@@ -256,6 +233,64 @@
   </div>
 
   <!-- ===== Popups ===== -->
+  <!-- Shown once right after creating an account -->
+  <dialog id="new-code-dialog" class="modal" aria-labelledby="new-code-title">
+    <form id="new-code-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="new-code-title">Save your recovery code</h2>
+      </div>
+      <p class="note">📝 <strong>Note down this code and keep it somewhere safe.</strong> It is the only way to
+        reset your password if you forget it. Anyone with this code and your username can change your password.</p>
+        <div class="code-box">
+          <code class="code" data-code></code>
+          <div class="code-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-copy>Copy</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-download>Download</button>
+          </div>
+        </div>
+      <p class="muted small">You can view it again later under Profile → Recovery code (your password is required).</p>
+      <label class="check">
+        <input type="checkbox" name="saved" required>
+        I have saved my recovery code
+      </label>
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">Continue</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="recovery-dialog" class="modal" aria-labelledby="recovery-dialog-title">
+    <form id="recovery-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="recovery-dialog-title">Recovery code</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <fieldset class="fields stack">
+        <p class="muted small" id="recovery-intro"></p>
+        <label>Current password
+          <input name="current" type="password" autocomplete="current-password" required>
+        </label>
+      </fieldset>
+      <p class="form-error" hidden></p>
+      <p class="form-success" hidden></p>
+      <div class="recovery-result" hidden>
+        <div class="code-box">
+          <code class="code" data-code></code>
+          <div class="code-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-copy>Copy</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-download>Download</button>
+          </div>
+        </div>
+        <p class="note">📝 Note down this code and keep it safe. It is the only way to reset a forgotten password.</p>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-secondary" name="action" value="new" id="recovery-new-btn">Generate new code</button>
+        <button type="submit" class="btn btn-primary" name="action" value="show" id="recovery-show-btn">Show code</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="name-dialog" class="modal" aria-labelledby="name-dialog-title">
     <form id="name-form" class="stack" autocomplete="off">
       <div class="modal-head">
@@ -279,30 +314,6 @@
     </form>
   </dialog>
 
-  <dialog id="email-dialog" class="modal" aria-labelledby="email-dialog-title">
-    <form id="email-form" class="stack" autocomplete="off">
-      <div class="modal-head">
-        <h2 id="email-dialog-title">Change email</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
-      </div>
-      <fieldset class="fields stack">
-        <label>New email
-          <input name="email" type="email" autocomplete="email" maxlength="254" required>
-          <span class="hint">We will send a link to confirm it.</span>
-        </label>
-        <label>Current password
-          <input name="current" type="password" autocomplete="current-password" required>
-        </label>
-      </fieldset>
-      <p class="form-error" hidden></p>
-      <p class="form-success" hidden></p>
-      <div class="actions">
-        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">Update email</button>
-      </div>
-    </form>
-  </dialog>
-
   <dialog id="forgot-dialog" class="modal" aria-labelledby="forgot-dialog-title">
     <form id="forgot-form" class="stack" autocomplete="off">
       <div class="modal-head">
@@ -310,16 +321,26 @@
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
       <fieldset class="fields stack">
-        <p class="muted small">Enter your username or email. If the account has a confirmed email address, we will send it a link to choose a new password.</p>
-        <label>Username or email
-          <input name="login" autocomplete="username" required>
+        <p class="muted small">Enter your username and the recovery code you saved when you created your account.</p>
+        <label>Username
+          <input name="username" autocomplete="username" required>
+        </label>
+        <label>Recovery code
+          <input name="code" class="code-input" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" required>
+        </label>
+        <label>New password
+          <input name="password" type="password" autocomplete="new-password" minlength="8" required>
+          <span class="hint">At least 8 characters.</span>
+        </label>
+        <label>Confirm new password
+          <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
         </label>
       </fieldset>
       <p class="form-error" hidden></p>
       <p class="form-success" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">Send reset link</button>
+        <button type="submit" class="btn btn-primary">Reset password</button>
       </div>
     </form>
   </dialog>

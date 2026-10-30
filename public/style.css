@@ -564,32 +564,9 @@ select:focus {
   border-radius: 4px;
 }
 
-.form-title {
-  margin: 0 0 4px;
-  font-size: 1.15rem;
-}
-
 .small {
   margin: 0;
   font-size: 0.875rem;
-}
-
-.status {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  vertical-align: middle;
-}
-
-.status.ok {
-  background: color-mix(in srgb, var(--ok) 14%, transparent);
-}
-
-.status.warn {
-  background: color-mix(in srgb, var(--warn) 14%, transparent);
 }
 
 .notice {
@@ -605,6 +582,68 @@ select:focus {
   background: color-mix(in srgb, var(--warn) 8%, var(--card));
   font-size: 0.9rem;
   animation: fade-up 0.3s var(--ease) backwards;
+}
+
+.note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--savings) 14%, var(--card));
+  font-size: 0.88rem;
+}
+
+/* Recovery code display */
+.code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.code,
+.code-input {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.08em;
+}
+
+.code {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+  user-select: all;
+}
+
+.code-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.code-input {
+  text-transform: uppercase;
+}
+
+.recovery-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
 }
 
 .name-row {

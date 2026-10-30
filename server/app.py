@@ -2,8 +2,8 @@
 
 Run from the project root:  .venv/Scripts/python server/app.py
 """
+import base64
 import hashlib
-import html
 import os
 import re
 import secrets
@@ -11,6 +11,7 @@ import unicodedata
 from functools import wraps
 from pathlib import Path
 
+from cryptography.fernet import Fernet, InvalidToken
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory, session
 from psycopg import errors
@@ -19,7 +20,6 @@ from werkzeug.security import check_password_hash, generate_password_hash
 load_dotenv(Path(__file__).with_name(".env"))
 
 from db import close_db, get_db, init_db  # noqa: E402  (needs env loaded first)
-from mail import mail_enabled, send_email  # noqa: E402
 
 PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
 
@@ -30,15 +30,9 @@ MIN_PASSWORD = 8
 MAX_ITEMS = 50
 MAX_LOGIN_ATTEMPTS = 5
 LOCKOUT_HOURS = 24
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-MAX_EMAIL = 254
-RESET_MINUTES = 30
-VERIFY_HOURS = 48
-RESEND_COOLDOWN_SECONDS = 60
-GENERIC_RESET_MESSAGE = (
-    "If that account has a confirmed email address, a reset link is on its way. "
-    "Check your inbox and spam folder; the link is valid for 30 minutes."
-)
+# No 0/O, 1/I/L: easy to read back from paper. 16 characters = 80 random bits.
+RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+RECOVERY_LENGTH = 16
 
 # The salary splits that used to be hard-coded in script.js; users can import them.
 SAMPLE_PLANS = {
@@ -73,6 +67,9 @@ app.config.update(
     MAX_CONTENT_LENGTH=64 * 1024,
 )
 app.teardown_appcontext(close_db)
+
+# Encrypts stored recovery codes. Derived from SECRET_KEY, so keep that key unchanged in production.
+fernet = Fernet(base64.urlsafe_b64encode(hashlib.sha256(b"recovery-code:" + secret.encode()).digest()))
 
 
 class ApiError(Exception):
@@ -160,111 +157,32 @@ def clean_name(value, label):
     return name
 
 
-def clean_email(value):
-    email = str(value or "").strip()
-    if not email:
-        raise ApiError("Email is required.")
-    if len(email) > MAX_EMAIL or not EMAIL_RE.match(email):
-        raise ApiError("Please enter a valid email address.")
-    return email
+def new_recovery_code():
+    raw = "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(RECOVERY_LENGTH))
+    return "-".join(raw[i:i + 4] for i in range(0, RECOVERY_LENGTH, 4))  # ABCD-EFGH-JKMN-PQRS
 
 
-def email_taken(email, except_user_id=None):
-    row = get_db().execute(
-        "SELECT 1 FROM users WHERE lower(email) = lower(%s) AND id IS DISTINCT FROM %s", (email, except_user_id)
-    ).fetchone()
-    return row is not None
+def normalize_code(code):
+    """Accept the code with or without dashes/spaces and in any case."""
+    return re.sub(r"[\s-]", "", str(code or "")).upper()
 
 
-def email_taken_error():
-    return ApiError("That email address is already used by another account.", 409)
-
-
-def app_url():
-    """Base URL for links in emails. Set APP_URL in production so links never depend on request headers."""
-    return (os.environ.get("APP_URL") or request.host_url).rstrip("/")
-
-
-def hash_token(token):
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-def recently_sent(user_id, purpose):
-    row = get_db().execute(
-        """SELECT 1 FROM email_tokens
-            WHERE user_id = %s AND purpose = %s AND created_at > now() - %s * interval '1 second'""",
-        (user_id, purpose, RESEND_COOLDOWN_SECONDS),
-    ).fetchone()
-    return row is not None
-
-
-def create_token(user_id, purpose, email, minutes):
-    """Issue a one-time token; any older unused token for the same purpose stops working."""
-    token = secrets.token_urlsafe(32)
-    db = get_db()
-    with db.transaction():
-        db.execute(
-            "UPDATE email_tokens SET used_at = now() WHERE user_id = %s AND purpose = %s AND used_at IS NULL",
-            (user_id, purpose),
-        )
-        db.execute(
-            """INSERT INTO email_tokens (user_id, purpose, token_hash, email, expires_at)
-               VALUES (%s, %s, %s, %s, now() + %s * interval '1 minute')""",
-            (user_id, purpose, hash_token(token), email, minutes),
-        )
-    return token
-
-
-def consume_token(token, purpose):
-    """Mark a valid token as used and return its row, or None if it is unknown, used or expired."""
-    return get_db().execute(
-        """UPDATE email_tokens SET used_at = now()
-            WHERE token_hash = %s AND purpose = %s AND used_at IS NULL AND expires_at > now()
-            RETURNING user_id, email""",
-        (hash_token(str(token or "")), purpose),
-    ).fetchone()
-
-
-def email_body(greeting, intro, button, link, outro):
-    text = f"{greeting}\n\n{intro}\n\n{button}: {link}\n\n{outro}\n\n- Salary Manager"
-    e = html.escape
-    body = f"""<div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:auto;color:#172033">
-  <h2 style="color:#4263eb">Salary Manager</h2>
-  <p>{e(greeting)}</p><p>{e(intro)}</p>
-  <p><a href="{e(link)}" style="display:inline-block;padding:12px 20px;background:#4263eb;color:#fff;
-     border-radius:10px;text-decoration:none;font-weight:600">{e(button)}</a></p>
-  <p style="font-size:13px;color:#697389">Or copy this link: {e(link)}</p>
-  <p style="font-size:13px;color:#697389">{e(outro)}</p>
-</div>"""
-    return text, body
-
-
-def send_verification(user_id, first_name, email):
-    token = create_token(user_id, "verify", email, VERIFY_HOURS * 60)
-    link = f"{app_url()}/?verify={token}"
-    text, body = email_body(
-        f"Hi {first_name or 'there'},",
-        "Please confirm this email address for your Salary Manager account. "
-        "You need a confirmed email to reset your password if you ever forget it.",
-        "Confirm email",
-        link,
-        f"The link is valid for {VERIFY_HOURS} hours. If you did not create this account, ignore this email.",
+def set_recovery_code(db, user_id):
+    """Give the user a new recovery code; any previous code stops working."""
+    code = new_recovery_code()
+    db.execute(
+        """UPDATE users SET recovery_hash = %s, recovery_enc = %s, recovery_failed = 0, recovery_locked_until = NULL
+            WHERE id = %s""",
+        (generate_password_hash(normalize_code(code)), fernet.encrypt(code.encode()).decode(), user_id),
     )
-    return send_email(email, "Confirm your email - Salary Manager", text, body)
+    return code
 
 
-def send_reset(user_id, first_name, email):
-    token = create_token(user_id, "reset", email, RESET_MINUTES)
-    link = f"{app_url()}/?reset={token}"
-    text, body = email_body(
-        f"Hi {first_name or 'there'},",
-        "Someone (hopefully you) asked to reset the password of your Salary Manager account.",
-        "Choose a new password",
-        link,
-        f"The link is valid for {RESET_MINUTES} minutes and works once. "
-        "If you did not ask for this, ignore this email; your password stays the same.",
-    )
-    return send_email(email, "Reset your password - Salary Manager", text, body)
+def require_current_password(db, password):
+    row = db.execute("SELECT * FROM users WHERE id = %s", (session["user_id"],)).fetchone()
+    if not check_password_hash(row["password_hash"], str(password or "")):
+        raise ApiError("Your current password is incorrect.", 403)
+    return row
 
 
 def validate_new_password(password):
@@ -300,25 +218,23 @@ def register():
 
     first_name = clean_name(data.get("first_name"), "First name")
     last_name = clean_name(data.get("last_name"), "Last name")
-    email = clean_email(data.get("email"))
     validate_new_username(username)
     validate_new_password(password)
-    if email_taken(email):
-        raise email_taken_error()
 
+    db = get_db()
     try:
-        row = get_db().execute(
-            """INSERT INTO users (username, password_hash, first_name, last_name, email)
-               VALUES (%s, %s, %s, %s, %s)
-               RETURNING id, username, session_version""",
-            (username, generate_password_hash(password), first_name, last_name, email),
-        ).fetchone()
-    except errors.UniqueViolation:  # someone registered the same name or email in the meantime
-        raise ApiError("That username or email was just taken. Please choose another one.", 409)
+        with db.transaction():
+            row = db.execute(
+                """INSERT INTO users (username, password_hash, first_name, last_name) VALUES (%s, %s, %s, %s)
+                   RETURNING id, username, session_version""",
+                (username, generate_password_hash(password), first_name, last_name),
+            ).fetchone()
+            code = set_recovery_code(db, row["id"])
+    except errors.UniqueViolation:  # someone registered the same name in the meantime
+        raise ApiError(taken_message(username), 409)
 
     start_session(row)
-    send_verification(row["id"], first_name, email)
-    return jsonify(username=row["username"]), 201
+    return jsonify(username=row["username"], recovery_code=code), 201
 
 
 @app.post("/api/login")
@@ -329,9 +245,8 @@ def login():
     db = get_db()
     row = db.execute(
         """SELECT id, username, password_hash, session_version, locked_until, locked_until > now() AS locked
-             FROM users WHERE lower(username) = lower(%(login)s)
-                           OR (position('@' in %(login)s) > 0 AND lower(email) = lower(%(login)s))""",
-        {"login": username},
+             FROM users WHERE lower(username) = lower(%s)""",
+        (username,),
     ).fetchone()
     if row is None:
         raise ApiError("Invalid username or password.", 401)
@@ -377,13 +292,13 @@ def me():
 @login_required
 def profile():
     row = get_db().execute(
-        """SELECT u.username, u.first_name, u.last_name, u.email, u.email_verified, u.created_at,
+        """SELECT u.username, u.first_name, u.last_name, u.created_at,
+                  u.recovery_hash IS NOT NULL AS has_recovery_code,
                   (SELECT COUNT(*) FROM plans p WHERE p.user_id = u.id) AS plan_count
              FROM users u WHERE u.id = %s""",
         (session["user_id"],),
     ).fetchone()
     row["created_at"] = row["created_at"].isoformat()
-    row["mail_enabled"] = mail_enabled()
     return jsonify(row)
 
 
@@ -399,95 +314,80 @@ def update_name():
     return jsonify(first_name=first_name, last_name=last_name)
 
 
-@app.post("/api/change-email")
+@app.post("/api/recovery-code")
 @login_required
-def change_email():
-    data = json_body()
-    email = clean_email(data.get("email"))
-    password = str(data.get("current_password", ""))
-
-    db = get_db()
-    row = db.execute(
-        "SELECT first_name, email, password_hash FROM users WHERE id = %s", (session["user_id"],)
-    ).fetchone()
-    if not check_password_hash(row["password_hash"], password):
-        raise ApiError("Your current password is incorrect.", 403)
-    if row["email"] and email.lower() == row["email"].lower():
-        raise ApiError("That is already your email address.")
-    if email_taken(email, session["user_id"]):
-        raise email_taken_error()
-
+def show_recovery_code():
+    """Show the current recovery code again (requires the password)."""
+    row = require_current_password(get_db(), json_body().get("current_password"))
+    if not row["recovery_enc"]:
+        raise ApiError("You do not have a recovery code yet. Create one first.", 404)
     try:
-        db.execute("UPDATE users SET email = %s, email_verified = false WHERE id = %s", (email, session["user_id"]))
-    except errors.UniqueViolation:
-        raise email_taken_error()
-    send_verification(session["user_id"], row["first_name"], email)
-    return jsonify(email=email)
+        code = fernet.decrypt(row["recovery_enc"].encode()).decode()
+    except InvalidToken:  # SECRET_KEY was changed since the code was created
+        raise ApiError("Your recovery code cannot be shown. Please create a new one.", 409)
+    return jsonify(recovery_code=code)
 
 
-@app.post("/api/resend-verification")
+@app.post("/api/recovery-code/new")
 @login_required
-def resend_verification():
-    row = get_db().execute(
-        "SELECT first_name, email, email_verified FROM users WHERE id = %s", (session["user_id"],)
-    ).fetchone()
-    if not row["email"]:
-        raise ApiError("Add an email address first.")
-    if row["email_verified"]:
-        raise ApiError("Your email address is already confirmed.")
-    if recently_sent(session["user_id"], "verify"):
-        raise ApiError("A confirmation email was just sent. Please wait a minute before asking again.", 429)
-    send_verification(session["user_id"], row["first_name"], row["email"])
-    return jsonify(ok=True)
-
-
-@app.post("/api/verify-email")
-def verify_email():
-    token = consume_token(json_body().get("token"), "verify")
-    # The link only counts if it was sent to the address the account still uses.
-    updated = token and get_db().execute(
-        "UPDATE users SET email_verified = true WHERE id = %s AND lower(email) = lower(%s) RETURNING id",
-        (token["user_id"], token["email"]),
-    ).fetchone()
-    if not updated:
-        raise ApiError("This confirmation link is invalid or has expired. Send a new one from your profile.")
-    return jsonify(ok=True)
+def regenerate_recovery_code():
+    db = get_db()
+    require_current_password(db, json_body().get("current_password"))
+    return jsonify(recovery_code=set_recovery_code(db, session["user_id"]))
 
 
 @app.post("/api/forgot-password")
 def forgot_password():
-    login = str(json_body().get("login", "")).strip()
-    if login:
-        row = get_db().execute(
-            """SELECT id, first_name, email, email_verified FROM users
-                WHERE lower(username) = lower(%(login)s)
-                   OR (position('@' in %(login)s) > 0 AND lower(email) = lower(%(login)s))""",
-            {"login": login},
-        ).fetchone()
-        if row and row["email"] and row["email_verified"] and not recently_sent(row["id"], "reset"):
-            send_reset(row["id"], row["first_name"], row["email"])
-    # Same answer whether or not the account exists, so this cannot be used to find accounts.
-    return jsonify(message=GENERIC_RESET_MESSAGE)
-
-
-@app.post("/api/reset-password")
-def reset_password():
+    """Set a new password with the username + recovery code. Wrong codes are limited like logins."""
     data = json_body()
+    username = str(data.get("username", "")).strip()
+    code = normalize_code(data.get("recovery_code"))
     new = str(data.get("new_password", ""))
-    validate_new_password(new)  # before using up the token, so a too-short password can be retried
+    wrong = "The username or recovery code is incorrect."
 
     db = get_db()
-    with db.transaction():
-        token = consume_token(data.get("token"), "reset")
-        if token is None:
-            raise ApiError("This reset link is invalid, has expired or was already used. Ask for a new one.")
-        # Also lifts a login lockout and logs out every device.
-        db.execute(
-            """UPDATE users SET password_hash = %s, failed_attempts = 0, locked_until = NULL,
-                                session_version = session_version + 1
-                WHERE id = %s""",
-            (generate_password_hash(new), token["user_id"]),
+    row = db.execute(
+        """SELECT id, recovery_hash, recovery_locked_until, recovery_locked_until > now() AS locked
+             FROM users WHERE lower(username) = lower(%s)""",
+        (username,),
+    ).fetchone()
+    if row is None:
+        raise ApiError(wrong, 401)
+    if row["locked"]:
+        raise ApiError(
+            f"Too many wrong recovery codes. Password recovery for this account is locked for {LOCKOUT_HOURS} hours.",
+            423,
+            locked_until=row["recovery_locked_until"].isoformat(),
         )
+    validate_new_password(new)
+
+    if not row["recovery_hash"] or not check_password_hash(row["recovery_hash"], code):
+        result = db.execute(
+            """UPDATE users SET
+                 recovery_failed = CASE WHEN recovery_failed + 1 >= %(max)s THEN 0 ELSE recovery_failed + 1 END,
+                 recovery_locked_until = CASE WHEN recovery_failed + 1 >= %(max)s
+                                              THEN now() + %(hours)s * interval '1 hour' END
+               WHERE id = %(id)s
+               RETURNING recovery_failed, recovery_locked_until""",
+            {"max": MAX_LOGIN_ATTEMPTS, "hours": LOCKOUT_HOURS, "id": row["id"]},
+        ).fetchone()
+        if result["recovery_locked_until"] is not None:
+            raise ApiError(
+                f"Too many wrong recovery codes. Password recovery for this account is locked for {LOCKOUT_HOURS} hours.",
+                423,
+                locked_until=result["recovery_locked_until"].isoformat(),
+            )
+        left = MAX_LOGIN_ATTEMPTS - result["recovery_failed"]
+        raise ApiError(f"{wrong} {left} attempt{'s' if left != 1 else ''} left.", 401)
+
+    # New password; lifts a login lockout and logs out every device. The recovery code stays valid.
+    db.execute(
+        """UPDATE users SET password_hash = %s, failed_attempts = 0, locked_until = NULL,
+                            recovery_failed = 0, recovery_locked_until = NULL,
+                            session_version = session_version + 1
+            WHERE id = %s""",
+        (generate_password_hash(new), row["id"]),
+    )
     session.clear()
     return jsonify(ok=True)
 

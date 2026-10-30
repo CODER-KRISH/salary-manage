@@ -18,10 +18,12 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS last_name  VARCHAR(50) NOT NULL DEFAU
 -- Bumped on password change so login cookies issued before it stop working on other devices.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0;
 
--- Used for password reset. Optional for accounts created before it existed; NULL when not set.
-ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(254);
-ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT false;
-CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (lower(email));
+-- Recovery code for a forgotten password: a hash to check it and an encrypted copy so the
+-- owner can view it again (after entering their password). Wrong codes lock recovery for a while.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_hash TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_enc TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_failed INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_locked_until TIMESTAMPTZ;
 
 -- Usernames are unique regardless of case ("Krish" and "krish" clash).
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username));
@@ -49,17 +51,3 @@ CREATE TABLE IF NOT EXISTS plan_items (
 );
 
 CREATE INDEX IF NOT EXISTS plan_items_plan_id_idx ON plan_items (plan_id);
-
--- One-time links sent by email. Only a SHA-256 hash of the token is stored.
-CREATE TABLE IF NOT EXISTS email_tokens (
-  id         SERIAL PRIMARY KEY,
-  user_id    INTEGER      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  purpose    VARCHAR(10)  NOT NULL CHECK (purpose IN ('reset', 'verify')),
-  token_hash CHAR(64)     NOT NULL UNIQUE,
-  email      VARCHAR(254) NOT NULL,  -- address the link was sent to
-  expires_at TIMESTAMPTZ  NOT NULL,
-  used_at    TIMESTAMPTZ,
-  created_at TIMESTAMPTZ  NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS email_tokens_user_idx ON email_tokens (user_id, purpose);
