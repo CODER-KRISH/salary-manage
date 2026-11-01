@@ -672,9 +672,9 @@ input[readonly] {
 
 .layout {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: 300px minmax(0, 1fr);
   gap: 24px;
-  max-width: 1180px;
+  max-width: 1600px;
   margin: 0 auto;
   padding: 24px;
 }
@@ -727,7 +727,7 @@ input[readonly] {
   border: 1px solid transparent;
   border-radius: 10px;
   cursor: pointer;
-  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease);
 }
 
 /* Accent bar on the left that grows in for the selected plan. */
@@ -747,7 +747,6 @@ input[readonly] {
 .plan-item:hover {
   background: var(--field);
   border-color: var(--border);
-  transform: translateX(3px);
 }
 
 .plan-item.active {
@@ -762,6 +761,12 @@ input[readonly] {
 .plan-salary {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.plan-date {
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }
 
 .plan-meta {
@@ -896,12 +901,11 @@ input[readonly] {
   border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: var(--shadow);
-  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  transition: box-shadow 0.2s var(--ease);
 }
 
 .stat:hover,
 .tile:hover {
-  transform: translateY(-2px);
   box-shadow: var(--shadow-lg);
 }
 

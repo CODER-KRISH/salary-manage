@@ -327,12 +327,10 @@ function renderPlanList() {
         },
         el("span", { className: "plan-salary", textContent: formatINR(plan.salary) }),
         el("span", {
-          className: "plan-meta",
-          textContent:
-            (plan.name ? plan.name + " · " : "") +
-            (plan.plan_date ? plan.plan_date.split("-").reverse().join("-") + " · " : "") +
-            `${plan.item_count} lines`,
+          className: "plan-date",
+          textContent: plan.plan_date ? plan.plan_date.split("-").reverse().join("-") : "",
         }),
+        el("span", { className: "plan-meta", textContent: plan.name || "Untitled plan", title: plan.name || "" }),
         el("span", {
           className: "dot " + (balanced ? "ok" : "warn"),
           title: balanced ? "Fully allocated" : "Allocation does not match total credit",
