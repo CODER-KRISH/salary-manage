@@ -325,7 +325,7 @@ function renderPlanList() {
           className: "plan-item" + (currentPlan && currentPlan.id === plan.id ? " active" : ""),
           onclick: () => openPlan(plan.id),
         },
-        el("span", { className: "plan-salary", textContent: formatINR(plan.salary) }),
+        el("span", { className: "plan-salary", textContent: formatINR(grossOf(plan)) }),
         el("span", {
           className: "plan-date",
           textContent: plan.plan_date ? plan.plan_date.split("-").reverse().join("-") : "",
@@ -358,7 +358,8 @@ $("find-form").addEventListener("submit", (event) => {
     toast("Please enter a valid salary amount.");
     return;
   }
-  const match = plans.find((plan) => plan.salary === salary);
+  // Match the total credit first, then the base salary (newest plan wins: the list is sorted that way).
+  const match = plans.find((plan) => grossOf(plan) === salary) || plans.find((plan) => plan.salary === salary);
   if (match) {
     $("find-input").value = "";
     openPlan(match.id);
@@ -403,7 +404,7 @@ function renderPlan(plan) {
   const gross = grossOf(plan);
   const left = gross - total;
 
-  $("plan-title").textContent = formatINR(plan.salary);
+  $("plan-title").textContent = formatINR(gross);
   $("plan-name").textContent = plan.name || "Salary plan";
   $("stat-salary").textContent = formatINR(gross);
   $("stat-salary").title = plan.other_amount
@@ -454,7 +455,7 @@ function renderPlan(plan) {
 $("edit-btn").addEventListener("click", () => openEditor(currentPlan));
 
 $("delete-btn").addEventListener("click", async () => {
-  if (!currentPlan || !confirm(`Delete the plan for ${formatINR(currentPlan.salary)}? This cannot be undone.`)) return;
+  if (!currentPlan || !confirm(`Delete the plan for ${formatINR(grossOf(currentPlan))}? This cannot be undone.`)) return;
   try {
     await api(`/api/plans/${currentPlan.id}`, { method: "DELETE" });
     toast("Plan deleted.");

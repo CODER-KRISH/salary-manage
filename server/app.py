@@ -602,7 +602,7 @@ def list_plans():
         """SELECT p.id, p.name, p.salary, p.other_amount, p.plan_date, COUNT(i.id) AS item_count, COALESCE(SUM(i.amount), 0) AS allocated
              FROM plans p LEFT JOIN plan_items i ON i.plan_id = p.id
             WHERE p.user_id = %s
-            GROUP BY p.id ORDER BY p.salary, p.plan_date DESC""",
+            GROUP BY p.id ORDER BY p.salary + p.other_amount, p.plan_date DESC""",
         (session["user_id"],),
     ).fetchall()
     for row in rows:
