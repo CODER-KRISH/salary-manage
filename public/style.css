@@ -421,6 +421,11 @@ input[readonly] {
   font-weight: 700;
 }
 
+/* Log out: text on larger screens, icon only on phones (see max-width: 600px). */
+#logout-btn svg {
+  display: none;
+}
+
 .theme-btn {
   display: grid;
   place-items: center;
@@ -1397,6 +1402,42 @@ tfoot td {
 
   .user #user-name {
     display: none;
+  }
+
+  /* Log out becomes an icon button, same size as the theme button. */
+  #logout-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+
+  #logout-btn .btn-label {
+    display: none;
+  }
+
+  #logout-btn svg {
+    display: block;
+    width: 17px;
+    height: 17px;
+  }
+
+  /* Phone top bar order: [theme] [log out] [avatar], 8px apart - profile at the far right. */
+  .user {
+    gap: 8px;
+  }
+
+  .profile-btn {
+    order: 1;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+  }
+
+  /* Same rounded-square shape and size as the theme and log out buttons. */
+  .profile-btn .avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
   }
 
   /* Edit / Delete become small icon buttons on the same row as the plan name. */
