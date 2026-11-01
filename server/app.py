@@ -43,7 +43,7 @@ SAMPLE_PLANS = [
     (14800, date(2026, 1, 1),
      [("Fixed Savings", "fixed", "HDFC Bank", 5000), ("Mutual Fund SIP", "investment", "HDFC Bank", 3000),
       ("Bus Pass (withdrawal)", "consumption", "Cash", 1000), ("PPF", "investment", "SBI Bank", 100),
-      ("Emergency Savings", "savings", "SBI Bank", 1000), ("Consumption", "consumption", "Jio Payments Bank", 1500),
+      ("Emergency Savings", "savings", "SBI Bank", 1000), ("Consumption", "consumption", "Kotak Mahindra Bank", 1500),
       ("Emergency Consumption Buffer", "buffer", "ICICI Bank", 3200)]),
 ]
 

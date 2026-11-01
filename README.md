@@ -9,12 +9,12 @@ Each user logs in with a username and password and only sees their own plans, wh
 
 - Accounts with username + password, a one-time recovery code, and lockout after repeated wrong attempts
 - Create, edit and delete salary plans, with a per-category and per-bank breakdown
-- Find a plan by salary amount from the sidebar
-- Delete one plan with the bin icon on its card (shown on hover on desktop, always visible on touch screens)
+- Delete one plan with the bin icon on its card (shown on hover on desktop), or the bin icon at the top of an open plan
 - Delete several plans at once: tick the checkbox next to **My plans** to select all, untick the ones to keep, click **Delete**
 - Import an example plan (₹14,800, dated 01-01-2026) to get started
 - Profile page: change name, username, password and recovery code
-- Light and dark mode (follows your system setting)
+- Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
+- Compact phone layout: plans shown as salary chips, plan date next to the plan name
 
 ## Project structure
 
@@ -193,23 +193,24 @@ There is no automated test suite yet. After starting the app, go through this ch
    Click the button again: nothing new is added.
 5. Click **+ New**, enter a salary and some rows (purpose, category, bank, amount) and save.
    - The green dot on the card means the amounts add up to the full salary; orange means they don't.
-6. Open a plan and check the category bar, the category/bank totals and the breakdown table.
+6. Open a plan and check the category bar, the category/bank totals and the breakdown table
+   (on a phone the breakdown shows two lines per item, with no sideways scrolling).
 7. Click **Edit**, change an amount, save: the plan and the sidebar update.
-8. Type a salary in **Find salary** and press Enter: the matching plan opens, or the editor opens for a new one.
 
 ### Deleting plans
-9. **Bin icon:** hover a plan card (desktop) and click the bin → confirm → the plan is removed.
-   On a phone (or browser dev tools in mobile mode) the bin is always visible.
-10. **Bulk delete:** tick the checkbox next to **My plans**.
+8. **Bin icon:** hover a plan card (desktop) and click the bin → confirm → the plan is removed.
+   On a phone (or browser dev tools in mobile mode, width ≤ 600px) plans are shown as salary chips:
+   open a plan and tap the bin icon next to its name instead.
+9. **Bulk delete:** tick the checkbox next to **My plans**.
     - Every card gets a ticked checkbox and **+ New** becomes **Delete (N)**.
     - Untick one card: the count goes down and the header checkbox shows "–".
     - Click **Delete (N)** → confirm → only the ticked plans are removed.
     - Untick the header checkbox (or press **Esc**) instead: everything returns to normal.
 
 ### Profile
-11. Click your name (top right) to open the profile: change your first/last name, show the recovery code
+10. Click your name (top right) to open the profile: change your first/last name, show the recovery code
     (asks for your password), change username and change password.
-12. **Forgot password:** log out, click **Forgot username or password?**, and use your recovery code to set a
+11. **Forgot password:** log out, click **Forgot username or password?**, and use your recovery code to set a
     new password.
 
 ### Optional: test the API directly

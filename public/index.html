@@ -10,12 +10,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Apply the saved theme before the page paints, so there is no light/dark flash.
+    try {
+      var savedTheme = localStorage.getItem("theme");
+      if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <div id="loading" class="loading">Loading…</div>
 
   <!-- ===== Login / Register ===== -->
   <main id="auth-view" class="auth" hidden>
+    <button type="button" class="theme-btn theme-btn-floating" data-theme-toggle></button>
     <div class="auth-card">
       <div class="brand brand-lg"><span class="logo">₹</span> Salary Manager</div>
       <p class="muted">Plan how every salary is split across savings, investments and spending.</p>
@@ -70,6 +78,7 @@
     <header class="topbar">
       <div class="brand"><span class="logo">₹</span> Salary Manager</div>
       <div class="user">
+        <button type="button" class="theme-btn" data-theme-toggle></button>
         <button type="button" class="profile-btn" id="profile-btn" title="Profile" aria-label="Open profile">
           <span class="avatar" id="user-avatar"></span>
           <span id="user-name"></span>
@@ -91,9 +100,6 @@
             Delete (<span id="bulk-delete-count">0</span>)
           </button>
         </div>
-        <form id="find-form" class="find" autocomplete="off">
-          <input id="find-input" inputmode="numeric" placeholder="Find salary, e.g. 14,800" aria-label="Find salary">
-        </form>
         <ul id="plan-list" class="plan-list"></ul>
         <div id="empty-list" class="empty-list" hidden>
           <p>No plans yet. Create your first salary split, or start from an example.</p>
@@ -114,17 +120,17 @@
         <div id="plan-view" hidden>
           <div class="plan-head">
             <div>
-              <p class="eyebrow" id="plan-name"></p>
+              <p class="eyebrow"><span id="plan-name"></span><span id="plan-head-date" class="plan-head-date"></span></p>
               <h1 id="plan-title"></h1>
             </div>
             <div class="actions">
-              <button type="button" class="btn btn-outline" id="edit-btn">
+              <button type="button" class="btn btn-outline" id="edit-btn" title="Edit plan" aria-label="Edit plan">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                Edit plan
+                <span class="btn-label">Edit plan</span>
               </button>
-              <button type="button" class="btn btn-danger-ghost" id="delete-btn">
+              <button type="button" class="btn btn-danger-ghost" id="delete-btn" title="Delete plan" aria-label="Delete plan">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                Delete
+                <span class="btn-label">Delete</span>
               </button>
             </div>
           </div>
@@ -146,7 +152,7 @@
           <div class="card">
             <h2>Breakdown</h2>
             <div class="table-wrap">
-              <table>
+              <table class="breakdown-table">
                 <thead>
                   <tr><th>Purpose</th><th>Category</th><th>Bank</th><th class="num">Amount</th></tr>
                 </thead>

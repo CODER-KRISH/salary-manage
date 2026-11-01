@@ -18,6 +18,44 @@ const selectedIds = new Set(); // plans ticked for deletion
 
 // ---------- Helpers ----------
 
+// ---------- Theme (light / dark) ----------
+// No saved choice = follow the system setting. The button switches to the opposite of what
+// is shown now and remembers it in localStorage (the inline script in index.html applies it early).
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const SUN_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+const MOON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>';
+
+function currentTheme() {
+  return document.documentElement.dataset.theme || (darkQuery.matches ? "dark" : "light");
+}
+
+function updateThemeButtons() {
+  const dark = currentTheme() === "dark";
+  document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+    button.innerHTML = dark ? SUN_SVG : MOON_SVG;
+    button.title = dark ? "Switch to light mode" : "Switch to dark mode";
+    button.setAttribute("aria-label", button.title);
+  });
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem("theme", theme);
+  } catch {
+    // Storage blocked (private mode): the choice lasts until the page is reloaded.
+  }
+  updateThemeButtons();
+}
+
+document.querySelectorAll("[data-theme-toggle]").forEach((button) =>
+  button.addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"))
+);
+darkQuery.addEventListener("change", updateThemeButtons);
+updateThemeButtons();
+
 async function api(path, options = {}) {
   const response = await fetch(path, {
     ...options,
@@ -442,24 +480,6 @@ $("import-btn").addEventListener("click", async () => {
   }
 });
 
-$("find-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const salary = parseAmount($("find-input").value);
-  if (Number.isNaN(salary) || salary <= 0) {
-    toast("Please enter a valid salary amount.");
-    return;
-  }
-  // Match the total credit first, then the base salary (newest plan wins: the list is sorted that way).
-  const match = plans.find((plan) => grossOf(plan) === salary) || plans.find((plan) => plan.salary === salary);
-  if (match) {
-    $("find-input").value = "";
-    openPlan(match.id);
-  } else {
-    toast(`No plan for ${formatINR(salary)} yet — fill in the split below to create one.`);
-    openEditor(null, salary);
-  }
-});
-
 // ---------- Plan view ----------
 
 async function openPlan(id) {
@@ -497,6 +517,8 @@ function renderPlan(plan) {
 
   $("plan-title").textContent = formatINR(gross);
   $("plan-name").textContent = plan.name || "Salary plan";
+  // Shown only on phones, where the plan list is reduced to salary chips without dates.
+  $("plan-head-date").textContent = plan.plan_date ? " · " + plan.plan_date.split("-").reverse().join("-") : "";
   $("stat-income").textContent = formatINR(plan.salary);
   $("stat-other").textContent = formatINR(plan.other_amount || 0);
   $("stat-total").textContent = formatINR(gross);
@@ -919,11 +941,11 @@ function updateEditorTotal() {
   box.className = "editor-total " + (left === 0 ? "ok" : "warn");
 }
 
-function openEditor(plan, presetSalary) {
+function openEditor(plan) {
   editingId = plan ? plan.id : null;
   setError(editor, "");
   $("editor-title").textContent = plan ? "Edit plan" : "New plan";
-  editor.salary.value = plan ? plan.salary.toLocaleString("en-IN") : presetSalary ? presetSalary.toLocaleString("en-IN") : "";
+  editor.salary.value = plan ? plan.salary.toLocaleString("en-IN") : "";
   editor.name.value = plan ? plan.name : "";
   editor.plan_date.value = plan && plan.plan_date ? plan.plan_date : todayISO();
   editor.other_amount.value = plan && plan.other_amount ? plan.other_amount.toLocaleString("en-IN") : "";
@@ -931,7 +953,7 @@ function openEditor(plan, presetSalary) {
   (plan ? plan.items : [{ purpose: "", category: "fixed", bank: "", amount: "" }]).forEach((item) => addRow(item));
   updateEditorTotal();
   showPanel("editor");
-  (presetSalary ? rowsBox.querySelector("input") : editor.salary).focus();
+  editor.salary.focus();
 }
 
 $("new-plan-btn").addEventListener("click", () => openEditor(null));
