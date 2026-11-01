@@ -895,6 +895,24 @@ input[readonly] {
   margin-bottom: 20px;
 }
 
+/* Income row sits directly above the allocation row. */
+.stats:has(+ .stats-2) {
+  margin-bottom: 14px;
+}
+
+.stats-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.stat-total {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+.stat-total strong {
+  color: var(--accent);
+}
+
 .stat {
   padding: 16px 18px;
   background: var(--card);

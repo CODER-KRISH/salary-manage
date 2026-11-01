@@ -406,10 +406,9 @@ function renderPlan(plan) {
 
   $("plan-title").textContent = formatINR(gross);
   $("plan-name").textContent = plan.name || "Salary plan";
-  $("stat-salary").textContent = formatINR(gross);
-  $("stat-salary").title = plan.other_amount
-    ? `Salary ${formatINR(plan.salary)} + other ${formatINR(plan.other_amount)}`
-    : "";
+  $("stat-income").textContent = formatINR(plan.salary);
+  $("stat-other").textContent = formatINR(plan.other_amount || 0);
+  $("stat-total").textContent = formatINR(gross);
   $("stat-allocated").textContent = formatINR(total);
   $("stat-left-label").textContent = left < 0 ? "Over-allocated" : "Unallocated";
   $("stat-left").textContent = formatINR(Math.abs(left));
