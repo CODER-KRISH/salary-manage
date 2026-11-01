@@ -40,15 +40,14 @@ CREATE INDEX IF NOT EXISTS recovery_attempts_ip_idx ON recovery_attempts (ip, cr
 -- Usernames are unique regardless of case ("Krish" and "krish" clash).
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username));
 
--- One salary plan per user per salary amount.
+-- Plans: a user may not have two plans with the same salary on the same plan_date (see below).
 CREATE TABLE IF NOT EXISTS plans (
   id         SERIAL PRIMARY KEY,
   user_id    INTEGER     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   name       VARCHAR(100) NOT NULL DEFAULT '',
   salary     INTEGER     NOT NULL CHECK (salary > 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (user_id, salary)
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS plan_items (
@@ -68,3 +67,14 @@ CREATE INDEX IF NOT EXISTS plan_items_plan_id_idx ON plan_items (plan_id);
 -- against salary + other_amount (the gross credit). plan_date is the date the plan is for.
 ALTER TABLE plans ADD COLUMN IF NOT EXISTS other_amount INTEGER NOT NULL DEFAULT 0 CHECK (other_amount >= 0);
 ALTER TABLE plans ADD COLUMN IF NOT EXISTS plan_date DATE NOT NULL DEFAULT CURRENT_DATE;
+
+-- One-time migration from "one plan per salary" to "one plan per salary per date".
+-- Existing plans get their creation date (India time) as plan_date, then the old rule is dropped.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'plans_user_id_salary_key') THEN
+    UPDATE plans SET plan_date = (created_at AT TIME ZONE 'Asia/Kolkata')::date;
+    ALTER TABLE plans DROP CONSTRAINT plans_user_id_salary_key;
+  END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS plans_user_salary_date_idx ON plans (user_id, salary, plan_date);

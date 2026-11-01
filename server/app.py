@@ -9,7 +9,7 @@ import os
 import re
 import secrets
 import unicodedata
-from datetime import date
+from datetime import date, timedelta
 from functools import wraps
 from pathlib import Path
 
@@ -525,11 +525,15 @@ def validate_plan(data):
     if not 0 <= other <= 100_000_000:
         raise ApiError("Other amount cannot be negative.")
 
-    raw_date = str(data.get("plan_date") or "").strip()
+    # The date is read-only: a new plan gets "today" (the browser's date is accepted only if it is
+    # within a day of the server's, to allow for time zones); an existing plan keeps its date.
+    today = date.today()
     try:
-        plan_date = date.fromisoformat(raw_date) if raw_date else date.today()
+        plan_date = date.fromisoformat(str(data.get("plan_date") or "").strip())
     except ValueError:
-        raise ApiError("Please enter a valid date.")
+        plan_date = today
+    if abs(plan_date - today) > timedelta(days=1):
+        plan_date = today
 
     name = str(data.get("name") or "").strip()[:100]
     items = data.get("items")
@@ -585,8 +589,10 @@ def write_items(db, plan_id, items):
         )
 
 
-def duplicate_salary(salary):
-    return ApiError(f"You already have a plan for ₹{salary:,}. Edit that one instead.", 409)
+def duplicate_salary(salary, plan_date):
+    return ApiError(
+        f"You already have a plan for ₹{salary:,} dated {plan_date:%d-%m-%Y}. Edit that one instead.", 409
+    )
 
 
 @app.get("/api/plans")
@@ -596,7 +602,7 @@ def list_plans():
         """SELECT p.id, p.name, p.salary, p.other_amount, p.plan_date, COUNT(i.id) AS item_count, COALESCE(SUM(i.amount), 0) AS allocated
              FROM plans p LEFT JOIN plan_items i ON i.plan_id = p.id
             WHERE p.user_id = %s
-            GROUP BY p.id ORDER BY p.salary""",
+            GROUP BY p.id ORDER BY p.salary, p.plan_date DESC""",
         (session["user_id"],),
     ).fetchall()
     for row in rows:
@@ -624,7 +630,7 @@ def create_plan():
             ).fetchone()["id"]
             write_items(db, plan_id, plan["items"])
     except errors.UniqueViolation:
-        raise duplicate_salary(plan["salary"])
+        raise duplicate_salary(plan["salary"], plan["plan_date"])
     return jsonify(fetch_plan(plan_id, session["user_id"])), 201
 
 
@@ -635,16 +641,18 @@ def update_plan(plan_id):
     db = get_db()
     try:
         with db.transaction():
+            # plan_date is not updated: it stays the date the plan was created.
             updated = db.execute(
-                """UPDATE plans SET name = %s, salary = %s, other_amount = %s, plan_date = %s, updated_at = now()
-                    WHERE id = %s AND user_id = %s RETURNING id""",
-                (plan["name"], plan["salary"], plan["other_amount"], plan["plan_date"], plan_id, session["user_id"]),
+                """UPDATE plans SET name = %s, salary = %s, other_amount = %s, updated_at = now()
+                    WHERE id = %s AND user_id = %s RETURNING id, plan_date""",
+                (plan["name"], plan["salary"], plan["other_amount"], plan_id, session["user_id"]),
             ).fetchone()
             if updated is None:
                 raise ApiError("Plan not found.", 404)
             write_items(db, plan_id, plan["items"])
     except errors.UniqueViolation:
-        raise duplicate_salary(plan["salary"])
+        existing_date = db.execute("SELECT plan_date FROM plans WHERE id = %s", (plan_id,)).fetchone()["plan_date"]
+        raise duplicate_salary(plan["salary"], existing_date)
     return jsonify(fetch_plan(plan_id, session["user_id"]))
 
 
@@ -668,9 +676,11 @@ def import_samples():
     with db.transaction():
         for salary, items in SAMPLE_PLANS.items():
             row = db.execute(
-                """INSERT INTO plans (user_id, name, salary) VALUES (%s, %s, %s)
-                   ON CONFLICT (user_id, salary) DO NOTHING RETURNING id""",
-                (session["user_id"], "Example plan", salary),
+                """INSERT INTO plans (user_id, name, salary)
+                   SELECT %(user)s, 'Example plan', %(salary)s
+                    WHERE NOT EXISTS (SELECT 1 FROM plans WHERE user_id = %(user)s AND salary = %(salary)s)
+                   ON CONFLICT DO NOTHING RETURNING id""",
+                {"user": session["user_id"], "salary": salary},
             ).fetchone()
             if row:
                 write_items(db, row["id"], items)

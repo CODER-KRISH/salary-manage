@@ -141,6 +141,15 @@ select:focus {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* Read-only fields (e.g. the plan date): look fixed and never open a picker. */
+input[readonly] {
+  color: var(--muted);
+  background: var(--bg);
+  border-color: var(--border);
+  box-shadow: none;
+  pointer-events: none;
+}
+
 .hint {
   font-size: 0.8rem;
   font-weight: 400;

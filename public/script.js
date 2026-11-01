@@ -328,7 +328,10 @@ function renderPlanList() {
         el("span", { className: "plan-salary", textContent: formatINR(plan.salary) }),
         el("span", {
           className: "plan-meta",
-          textContent: (plan.name ? plan.name + " · " : "") + `${plan.item_count} lines`,
+          textContent:
+            (plan.name ? plan.name + " · " : "") +
+            (plan.plan_date ? plan.plan_date.split("-").reverse().join("-") + " · " : "") +
+            `${plan.item_count} lines`,
         }),
         el("span", {
           className: "dot " + (balanced ? "ok" : "warn"),
