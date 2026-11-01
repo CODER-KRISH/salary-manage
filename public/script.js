@@ -824,6 +824,9 @@ function openEditor(plan, presetSalary) {
   $("editor-title").textContent = plan ? "Edit plan" : "New plan";
   editor.salary.value = plan ? plan.salary.toLocaleString("en-IN") : presetSalary ? presetSalary.toLocaleString("en-IN") : "";
   editor.name.value = plan ? plan.name : "";
+  const now = new Date();
+  editor.plan_date.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  editor.other_amount.value = "";
   rowsBox.replaceChildren();
   (plan ? plan.items : [{ purpose: "", category: "fixed", bank: "", amount: "" }]).forEach((item) => addRow(item));
   updateEditorTotal();

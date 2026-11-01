@@ -205,12 +205,19 @@
         <form id="editor" class="card editor" autocomplete="off" hidden>
           <h1 id="editor-title">New plan</h1>
           <div class="editor-meta">
+            <label class="editor-meta-full">
+              <span>Plan Name <span class="optional">(optional)</span></span>
+              <input name="name" maxlength="100" placeholder="e.g. After appraisal">
+            </label>
+            <label>Date
+              <input name="plan_date" type="date">
+            </label>
             <label>Salary amount (₹)
               <input name="salary" inputmode="numeric" placeholder="e.g. 14,800" required>
             </label>
             <label>
-              <span>Plan Name <span class="optional">(optional)</span></span>
-              <input name="name" maxlength="100" placeholder="e.g. After appraisal">
+              <span>Other amount (₹) <span class="optional">(optional)</span></span>
+              <input name="other_amount" inputmode="numeric" placeholder="e.g. 2,000">
             </label>
           </div>
 
