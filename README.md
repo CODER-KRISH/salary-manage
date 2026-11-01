@@ -1,38 +1,256 @@
-# WebApp Link
-
-https://salary-manager-k9nu.onrender.com/
-
 # Salary Manager
+
+**Live app:** https://salary-manager-k9nu.onrender.com/
 
 Plan how each salary is split across Fixed Savings, Investment, Savings, Consumption and Buffer.
 Each user logs in with a username and password and only sees their own plans, which are stored in PostgreSQL.
 
-## Structure
+## Features
+
+- Accounts with username + password, a one-time recovery code, and lockout after repeated wrong attempts
+- Create, edit and delete salary plans, with a per-category and per-bank breakdown
+- Find a plan by salary amount from the sidebar
+- Delete one plan with the bin icon on its card (shown on hover on desktop, always visible on touch screens)
+- Delete several plans at once: tick the checkbox next to **My plans** to select all, untick the ones to keep, click **Delete**
+- Import an example plan (₹14,800, dated 01-01-2026) to get started
+- Profile page: change name, username, password and recovery code
+- Light and dark mode (follows your system setting)
+
+## Project structure
 
 ```
-public/            Frontend (HTML/CSS/JS), served by the Flask app
-server/app.py      Flask API: auth + plans (CRUD), also serves public/
-server/db.py       PostgreSQL connection helpers
-server/schema.sql  Tables: users, plans, plan_items (created automatically on start)
+public/              Frontend (HTML/CSS/JS), served by the Flask app
+  index.html
+  script.js
+  style.css
+server/
+  app.py             Flask API: auth + plans (CRUD), also serves public/
+  db.py              PostgreSQL connection helpers
+  schema.sql         Tables: users, plans, plan_items, recovery_attempts (created automatically on start)
+  requirements.txt   Python dependencies
+  .env.example       Template for server/.env (your local settings)
+render.yaml          Render deployment blueprint
 ```
 
-## Setup (Windows)
+---
 
-1. Create a database (once):
-   ```
-   psql -U postgres -c "CREATE DATABASE salary_manager;"
-   ```
-2. Install dependencies:
-   ```
-   python -m venv .venv
-   .venv\Scripts\python -m pip install -r server\requirements.txt
-   ```
-3. Copy `server\.env.example` to `server\.env` and set `DATABASE_URL` (your postgres password) and `SECRET_KEY`.
-4. Run:
-   ```
-   .venv\Scripts\python server\app.py
-   ```
-5. Open http://127.0.0.1:5000
+## Run locally
+
+### 1. What you need
+
+| Tool | Version | Why |
+| --- | --- | --- |
+| [Python](https://www.python.org/downloads/) | **3.12** (recommended, same as production) | Runs the Flask server |
+| [PostgreSQL](https://www.postgresql.org/download/) | 14 or newer | Stores users and plans |
+| [Git](https://git-scm.com/downloads) | any | Downloads the code |
+| A browser | Chrome, Edge, Firefox, Safari | Opens the app |
+
+> **Python version:** use 3.12. Very new Python versions (for example 3.15) may not have a ready-made
+> `psycopg` package yet, and the install will fail.
+
+### 2. Install the tools
+
+<details open>
+<summary><b>Windows</b></summary>
+
+1. **Python 3.12:** download the Windows installer from https://www.python.org/downloads/.
+   On the first screen, tick **"Add python.exe to PATH"**, then click **Install Now**.
+2. **PostgreSQL:** download the installer from https://www.postgresql.org/download/windows/.
+   - Keep the default components (PostgreSQL Server, pgAdmin, Command Line Tools).
+   - When asked, **choose a password for the `postgres` user and write it down**: you need it in step 5.
+   - Keep the default port **5432**.
+3. **Git:** install from https://git-scm.com/download/win with the default options.
+
+Check the installs in a new PowerShell window:
+```powershell
+py -3.12 --version
+git --version
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" --version
+```
+Replace `18` with the PostgreSQL version you installed. The PostgreSQL installer does not add `psql`
+to PATH, which is why the full path is used in this guide.
+</details>
+
+<details>
+<summary><b>macOS</b></summary>
+
+With [Homebrew](https://brew.sh):
+```bash
+brew install python@3.12 postgresql@16 git
+brew services start postgresql@16
+```
+Homebrew's PostgreSQL creates a superuser named after your macOS account with no password. In the
+steps below use `psql postgres` instead of the Windows `psql.exe` command, and use
+`postgresql://<your-mac-username>@localhost:5432/salary_manager` as the `DATABASE_URL`.
+</details>
+
+<details>
+<summary><b>Linux (Ubuntu/Debian)</b></summary>
+
+```bash
+sudo apt update
+sudo apt install python3.12 python3.12-venv postgresql git
+sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'your_password';"
+```
+</details>
+
+### 3. Get the code
+
+```powershell
+git clone https://github.com/CODER-KRISH/salary-manage.git
+cd salary-manage
+```
+
+### 4. Create the database (once)
+
+**Windows (PowerShell):**
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -h localhost -c "CREATE DATABASE salary_manager;"
+```
+**macOS / Linux:**
+```bash
+psql postgres -c "CREATE DATABASE salary_manager;"            # macOS (Homebrew)
+sudo -u postgres psql -c "CREATE DATABASE salary_manager;"   # Linux
+```
+Enter the `postgres` password when asked. You do not need to create tables: the app runs
+`server/schema.sql` every time it starts.
+
+### 5. Install the Python packages
+
+**Windows:**
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install --upgrade pip
+.venv\Scripts\python -m pip install -r server\requirements.txt
+```
+**macOS / Linux:**
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r server/requirements.txt
+```
+
+### 6. Create `server/.env`
+
+Copy the template:
+```powershell
+Copy-Item server\.env.example server\.env      # Windows
+cp server/.env.example server/.env             # macOS / Linux
+```
+Generate a secret key and copy the printed value:
+```powershell
+.venv\Scripts\python -c "import secrets; print(secrets.token_hex(32))"
+```
+Open `server/.env` in any text editor and fill it in:
+```ini
+DATABASE_URL=postgresql://postgres:YOUR_POSTGRES_PASSWORD@localhost:5432/salary_manager
+SECRET_KEY=paste-the-generated-value-here
+COOKIE_SECURE=0
+PORT=5000
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `DATABASE_URL` | `postgresql://USER:PASSWORD@HOST:PORT/DATABASE`. URL-encode special characters in the password (`@` → `%40`, `#` → `%23`, `:` → `%3A`) |
+| `SECRET_KEY` | Signs login cookies and encrypts recovery codes. If you leave it empty, a random key is used and you are logged out on every restart |
+| `COOKIE_SECURE` | Keep `0` locally (plain http). `1` only when served over HTTPS |
+| `PORT` | Port the app listens on |
+| `FLASK_DEBUG` | Optional. `1` = auto-reload on code changes + detailed errors. Never use in production |
+
+`server/.env` is in `.gitignore`: never commit it.
+
+### 7. Start the app
+
+```powershell
+.venv\Scripts\python server\app.py        # Windows
+.venv/bin/python server/app.py            # macOS / Linux
+```
+When you see `Running on http://127.0.0.1:5000`, open **http://127.0.0.1:5000** in your browser.
+Stop the server with **Ctrl + C**.
+
+For auto-reload while you edit code (Windows PowerShell):
+```powershell
+$env:FLASK_DEBUG = "1"; .venv\Scripts\python server\app.py
+```
+
+**Next time** you only need step 7, run from the project folder.
+
+---
+
+## Test the app locally
+
+There is no automated test suite yet. After starting the app, go through this checklist in the browser.
+
+### Accounts
+1. **Register** with a first name, last name, username and password (at least 8 characters).
+   - While you type the username, it shows whether it is available.
+   - After registering, a **recovery code** is shown once. Save it.
+2. **Log out**, then **log in** again with the same username and password.
+3. Enter a wrong password: you see an error. (5 wrong attempts lock the account for 24 hours, so stop before that.)
+
+### Plans
+4. With no plans yet, click **Import example plan**: a ₹14,800 plan dated 01-01-2026 appears in the sidebar.
+   Click the button again: nothing new is added.
+5. Click **+ New**, enter a salary and some rows (purpose, category, bank, amount) and save.
+   - The green dot on the card means the amounts add up to the full salary; orange means they don't.
+6. Open a plan and check the category bar, the category/bank totals and the breakdown table.
+7. Click **Edit**, change an amount, save: the plan and the sidebar update.
+8. Type a salary in **Find salary** and press Enter: the matching plan opens, or the editor opens for a new one.
+
+### Deleting plans
+9. **Bin icon:** hover a plan card (desktop) and click the bin → confirm → the plan is removed.
+   On a phone (or browser dev tools in mobile mode) the bin is always visible.
+10. **Bulk delete:** tick the checkbox next to **My plans**.
+    - Every card gets a ticked checkbox and **+ New** becomes **Delete (N)**.
+    - Untick one card: the count goes down and the header checkbox shows "–".
+    - Click **Delete (N)** → confirm → only the ticked plans are removed.
+    - Untick the header checkbox (or press **Esc**) instead: everything returns to normal.
+
+### Profile
+11. Click your name (top right) to open the profile: change your first/last name, show the recovery code
+    (asks for your password), change username and change password.
+12. **Forgot password:** log out, click **Forgot username or password?**, and use your recovery code to set a
+    new password.
+
+### Optional: test the API directly
+With the app running, in PowerShell:
+```powershell
+curl.exe -s http://127.0.0.1:5000/api/me
+```
+Returns `{"username":null}` when not logged in, which shows the API and database connection are working.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `DATABASE_URL is not set` | `server/.env` is missing. It must be inside the `server` folder, not the project root |
+| `password authentication failed for user "postgres"` | Wrong password in `DATABASE_URL`, or special characters not URL-encoded. See "Forgot the PostgreSQL password" below |
+| `database "salary_manager" does not exist` | Run step 4 |
+| `connection refused` / `could not connect to server` on port 5432 | PostgreSQL is not running. Windows (admin PowerShell): `Start-Service postgresql-x64-18`. macOS: `brew services start postgresql@16`. Linux: `sudo systemctl start postgresql` |
+| `psql` is not recognized (Windows) | Use the full path `C:\Program Files\PostgreSQL\<version>\bin\psql.exe` as shown above |
+| `pip install` fails on `psycopg-binary`, or `no pq wrapper available` | The virtual environment uses an unsupported Python version. Delete `.venv` and redo step 5 with Python 3.12 |
+| Port 5000 already in use | Change `PORT` in `server/.env`, for example `PORT=5050`, and open that port instead |
+| Logged out after every restart | `SECRET_KEY` is empty in `server/.env` |
+| Page looks unchanged after an update | Hard refresh with **Ctrl + F5** (Cmd + Shift + R on macOS) |
+
+### Forgot the PostgreSQL password (Windows)
+
+Run these in **PowerShell as Administrator**, one line at a time (replace `18` with your version):
+
+```powershell
+Copy-Item "C:\Program Files\PostgreSQL\18\data\pg_hba.conf" "C:\Program Files\PostgreSQL\18\data\pg_hba.conf.bak"
+(Get-Content "C:\Program Files\PostgreSQL\18\data\pg_hba.conf") -replace 'scram-sha-256','trust' | Set-Content "C:\Program Files\PostgreSQL\18\data\pg_hba.conf" -Encoding ascii
+Restart-Service postgresql-x64-18
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -h localhost -c "ALTER USER postgres WITH PASSWORD 'NewPassword123';"
+Copy-Item "C:\Program Files\PostgreSQL\18\data\pg_hba.conf.bak" "C:\Program Files\PostgreSQL\18\data\pg_hba.conf" -Force
+Restart-Service postgresql-x64-18
+```
+This temporarily allows local logins without a password, sets the new password, and then restores
+password protection. Afterwards, put the new password in `DATABASE_URL` in `server/.env`.
+
+---
 
 ## API
 
@@ -52,7 +270,8 @@ server/schema.sql  Tables: users, plans, plan_items (created automatically on st
 | POST | `/api/change-password` | Change password (requires the current password) |
 | GET / POST | `/api/plans` | List / create the user's plans |
 | GET / PUT / DELETE | `/api/plans/<id>` | Read / update / delete one plan |
-| POST | `/api/plans/samples` | Import the four example plans (14,800 – 29,800) |
+| POST | `/api/plans/delete` | Delete several plans at once: `{"ids": [1, 2, 3]}`; returns the ids that were deleted |
+| POST | `/api/plans/samples` | Import the example plan (₹14,800, dated 01-01-2026) unless it already exists |
 
 ## Deploy to Render
 

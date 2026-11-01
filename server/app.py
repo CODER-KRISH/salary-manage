@@ -38,25 +38,14 @@ RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 RECOVERY_LENGTH = 16
 FIND_ACCOUNT_LIMIT = 10  # wrong recovery codes per IP address per hour on "forgot username"
 
-# The salary splits that used to be hard-coded in script.js; users can import them.
-SAMPLE_PLANS = {
-    14800: [("Fixed Savings", "fixed", "HDFC Bank", 5000), ("Mutual Fund SIP", "investment", "HDFC Bank", 3000),
-            ("Bus Pass (withdrawal)", "consumption", "Cash", 1000), ("PPF", "investment", "SBI Bank", 100),
-            ("Emergency Savings", "savings", "SBI Bank", 1000), ("Consumption", "consumption", "Jio Payments Bank", 1500),
-            ("Emergency Consumption Buffer", "buffer", "ICICI Bank", 3200)],
-    20800: [("Fixed Savings", "fixed", "HDFC Bank", 10000), ("Mutual Fund SIP", "investment", "HDFC Bank", 5000),
-            ("Bus Pass (withdrawal)", "consumption", "Cash", 1000), ("PPF", "investment", "SBI Bank", 500),
-            ("Emergency Savings", "savings", "SBI Bank", 1000), ("Consumption", "consumption", "Jio Payments Bank", 1500),
-            ("Emergency Consumption Buffer", "buffer", "ICICI Bank", 1800)],
-    24800: [("Fixed Savings", "fixed", "HDFC Bank", 10000), ("Mutual Fund SIP", "investment", "HDFC Bank", 7000),
-            ("Bus Pass (withdrawal)", "consumption", "Cash", 1000), ("PPF", "investment", "SBI Bank", 1000),
-            ("Emergency Savings", "savings", "SBI Bank", 2000), ("Consumption", "consumption", "Jio Payments Bank", 1500),
-            ("Emergency Consumption Buffer", "buffer", "ICICI Bank", 2300)],
-    29800: [("Fixed Savings", "fixed", "HDFC Bank", 10000), ("Mutual Fund SIP", "investment", "HDFC Bank", 10000),
-            ("Bus Pass (withdrawal)", "consumption", "Cash", 1000), ("PPF", "investment", "SBI Bank", 1000),
-            ("Emergency Savings", "savings", "SBI Bank", 3000), ("Consumption", "consumption", "Jio Payments Bank", 2000),
-            ("Emergency Consumption Buffer", "buffer", "ICICI Bank", 2800)],
-}
+# Example plan users can import from the empty plan list: (salary, plan_date, items).
+SAMPLE_PLANS = [
+    (14800, date(2026, 1, 1),
+     [("Fixed Savings", "fixed", "HDFC Bank", 5000), ("Mutual Fund SIP", "investment", "HDFC Bank", 3000),
+      ("Bus Pass (withdrawal)", "consumption", "Cash", 1000), ("PPF", "investment", "SBI Bank", 100),
+      ("Emergency Savings", "savings", "SBI Bank", 1000), ("Consumption", "consumption", "Jio Payments Bank", 1500),
+      ("Emergency Consumption Buffer", "buffer", "ICICI Bank", 3200)]),
+]
 
 app = Flask(__name__, static_folder=None)
 # Render sits behind one proxy: take the client IP from the X-Forwarded-For entry it adds.
@@ -667,20 +656,33 @@ def delete_plan(plan_id):
     return jsonify(ok=True)
 
 
+@app.post("/api/plans/delete")
+@login_required
+def delete_plans():
+    """Delete several of the user's plans in one go; ids that are not theirs are ignored."""
+    ids = json_body().get("ids")
+    if (not isinstance(ids, list) or not ids or len(ids) > 1000
+            or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)):
+        raise ApiError("Select at least one plan to delete.")
+    deleted = get_db().execute(
+        "DELETE FROM plans WHERE user_id = %s AND id = ANY(%s) RETURNING id", (session["user_id"], ids)
+    ).fetchall()
+    return jsonify(deleted=[row["id"] for row in deleted])
+
+
 @app.post("/api/plans/samples")
 @login_required
 def import_samples():
-    """Copy the example plans into the user's account, skipping salaries they already have."""
+    """Copy the example plan into the user's account, unless they already have that salary on that date."""
     db = get_db()
     added = 0
     with db.transaction():
-        for salary, items in SAMPLE_PLANS.items():
+        for salary, plan_date, items in SAMPLE_PLANS:
             row = db.execute(
-                """INSERT INTO plans (user_id, name, salary)
-                   SELECT %(user)s, 'Example plan', %(salary)s
-                    WHERE NOT EXISTS (SELECT 1 FROM plans WHERE user_id = %(user)s AND salary = %(salary)s)
+                """INSERT INTO plans (user_id, name, salary, plan_date)
+                   VALUES (%s, 'Example plan', %s, %s)
                    ON CONFLICT DO NOTHING RETURNING id""",
-                {"user": session["user_id"], "salary": salary},
+                (session["user_id"], salary, plan_date),
             ).fetchone()
             if row:
                 write_items(db, row["id"], items)

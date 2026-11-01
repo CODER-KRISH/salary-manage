@@ -81,16 +81,23 @@
     <main class="layout">
       <aside class="sidebar">
         <div class="sidebar-head">
-          <h2>My plans</h2>
+          <div class="sidebar-title">
+            <input type="checkbox" id="select-all" class="plan-check" aria-label="Select all plans" title="Select all" hidden>
+            <h2>My plans</h2>
+          </div>
           <button type="button" class="btn btn-primary btn-sm" id="new-plan-btn">+ New</button>
+          <button type="button" class="btn btn-danger-ghost btn-sm" id="bulk-delete-btn" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+            Delete (<span id="bulk-delete-count">0</span>)
+          </button>
         </div>
         <form id="find-form" class="find" autocomplete="off">
           <input id="find-input" inputmode="numeric" placeholder="Find salary, e.g. 14,800" aria-label="Find salary">
         </form>
         <ul id="plan-list" class="plan-list"></ul>
         <div id="empty-list" class="empty-list" hidden>
-          <p>No plans yet. Create your first salary split, or start from examples.</p>
-          <button type="button" class="btn btn-secondary btn-sm" id="import-btn">Import example plans</button>
+          <p>No plans yet. Create your first salary split, or start from an example.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="import-btn">Import example plan</button>
         </div>
       </aside>
 
@@ -171,7 +178,6 @@
           <dl class="profile-details">
             <div><dt>First name</dt><dd id="pd-first">—</dd></div>
             <div><dt>Last name</dt><dd id="pd-last">—</dd></div>
-            <div><dt>Username</dt><dd id="pd-username">—</dd></div>
             <div><dt>Account created</dt><dd id="pd-created">—</dd></div>
             <div><dt>Saved plans</dt><dd id="pd-plans">—</dd></div>
             <div><dt>Recovery code</dt><dd id="pd-recovery">—</dd></div>

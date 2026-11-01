@@ -13,6 +13,8 @@ const formatINR = (value) => "₹" + Number(value).toLocaleString("en-IN");
 let plans = [];          // summaries of the logged-in user's plans
 let currentPlan = null;  // full plan currently shown
 let editingId = null;    // id of plan being edited, null for a new plan
+let selecting = false;          // header checkbox ticked: plan cards show checkboxes
+const selectedIds = new Set(); // plans ticked for deletion
 
 // ---------- Helpers ----------
 
@@ -308,16 +310,47 @@ async function loadPlans() {
   renderPlanList();
 }
 
+const TRASH_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+
 function renderPlanList() {
   const list = $("plan-list");
   list.replaceChildren();
   $("empty-list").hidden = plans.length > 0;
+  // Drop selections for plans that no longer exist.
+  const ids = new Set(plans.map((p) => p.id));
+  selectedIds.forEach((id) => ids.has(id) || selectedIds.delete(id));
+  if (!plans.length) selecting = false;
 
   plans.forEach((plan) => {
     const balanced = plan.allocated === grossOf(plan);
+    const checked = selecting && selectedIds.has(plan.id);
+    const label = formatINR(grossOf(plan));
+    const trash = el("button", {
+      type: "button",
+      className: "trash-btn",
+      title: "Delete plan",
+      ariaLabel: `Delete plan ${label}`,
+      onclick: () => deletePlans([plan.id]),
+    });
+    trash.innerHTML = TRASH_SVG;
     const item = el(
       "li",
-      {},
+      { className: "plan-row" + (selecting ? " selecting" : "") + (checked ? " checked" : "") },
+      selecting
+        ? el("input", {
+            type: "checkbox",
+            className: "plan-check",
+            checked,
+            ariaLabel: `Select plan ${label}`,
+            onchange: (event) => {
+              if (event.target.checked) selectedIds.add(plan.id);
+              else selectedIds.delete(plan.id);
+              if (!selectedIds.size) selecting = false; // unticked the last one: back to normal
+              renderPlanList();
+            },
+          })
+        : "",
       el(
         "button",
         {
@@ -325,7 +358,7 @@ function renderPlanList() {
           className: "plan-item" + (currentPlan && currentPlan.id === plan.id ? " active" : ""),
           onclick: () => openPlan(plan.id),
         },
-        el("span", { className: "plan-salary", textContent: formatINR(grossOf(plan)) }),
+        el("span", { className: "plan-salary", textContent: label }),
         el("span", {
           className: "plan-date",
           textContent: plan.plan_date ? plan.plan_date.split("-").reverse().join("-") : "",
@@ -335,10 +368,68 @@ function renderPlanList() {
           className: "dot " + (balanced ? "ok" : "warn"),
           title: balanced ? "Fully allocated" : "Allocation does not match total credit",
         })
-      )
+      ),
+      trash
     );
     list.append(item);
   });
+  updateSidebarHead();
+}
+
+// ---------- Selecting and deleting plans ----------
+
+// Normal header: [ ] My plans [+ New]. Ticked: [x] My plans [Delete (N)], with a checkbox on every card.
+function updateSidebarHead() {
+  const count = selectedIds.size;
+  const all = $("select-all");
+  all.hidden = plans.length === 0;
+  all.checked = selecting;
+  all.indeterminate = selecting && count < plans.length; // some cards unticked
+  $("new-plan-btn").hidden = selecting;
+  const del = $("bulk-delete-btn");
+  del.hidden = !selecting;
+  del.disabled = count === 0;
+  $("bulk-delete-count").textContent = count;
+}
+
+function setSelecting(on) {
+  selecting = on && plans.length > 0;
+  selectedIds.clear();
+  if (selecting) plans.forEach((p) => selectedIds.add(p.id));
+  renderPlanList();
+}
+
+$("select-all").addEventListener("change", (event) => setSelecting(event.target.checked));
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && selecting && !document.querySelector("dialog[open]")) setSelecting(false);
+});
+
+$("bulk-delete-btn").addEventListener("click", () => deletePlans([...selectedIds]));
+
+async function deletePlans(ids) {
+  if (!ids.length) return;
+  const one = ids.length === 1 && plans.find((p) => p.id === ids[0]);
+  const label = one ? `the plan for ${formatINR(grossOf(one))}` : `these ${ids.length} plans`;
+  if (!confirm(`Delete ${label}? This cannot be undone.`)) return;
+  $("bulk-delete-btn").disabled = true;
+  try {
+    const result = await api("/api/plans/delete", { method: "POST", body: JSON.stringify({ ids }) });
+    const gone = new Set(result.deleted);
+    gone.forEach((id) => selectedIds.delete(id));
+    if (!selectedIds.size) selecting = false;
+    // If the plan on screen (or being edited) was deleted, go back to the welcome screen.
+    if ((currentPlan && gone.has(currentPlan.id)) || (editingId && gone.has(editingId))) {
+      currentPlan = null;
+      editingId = null;
+      showPanel("welcome");
+    }
+    toast(gone.size === 1 ? "Plan deleted." : `Deleted ${gone.size} plans.`);
+    await loadPlans();
+  } catch (err) {
+    toast(err.message);
+    updateSidebarHead();
+  }
 }
 
 $("import-btn").addEventListener("click", async () => {
@@ -453,18 +544,7 @@ function renderPlan(plan) {
 
 $("edit-btn").addEventListener("click", () => openEditor(currentPlan));
 
-$("delete-btn").addEventListener("click", async () => {
-  if (!currentPlan || !confirm(`Delete the plan for ${formatINR(grossOf(currentPlan))}? This cannot be undone.`)) return;
-  try {
-    await api(`/api/plans/${currentPlan.id}`, { method: "DELETE" });
-    toast("Plan deleted.");
-    currentPlan = null;
-    showPanel("welcome");
-    await loadPlans();
-  } catch (err) {
-    toast(err.message);
-  }
-});
+$("delete-btn").addEventListener("click", () => currentPlan && deletePlans([currentPlan.id]));
 
 // ---------- Profile ----------
 
@@ -499,7 +579,6 @@ function renderProfile(user) {
   $("profile-handle").textContent = "@" + user.username;
   $("pd-first").textContent = user.first_name || "Not set";
   $("pd-last").textContent = user.last_name || "Not set";
-  $("pd-username").textContent = user.username;
   $("pd-created").textContent = new Date(user.created_at).toLocaleDateString("en-IN", { dateStyle: "long" });
   $("pd-plans").textContent = user.plan_count;
   $("pd-recovery").textContent = user.has_recovery_code ? "✓ Saved" : "Not created";
