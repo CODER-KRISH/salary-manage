@@ -9,6 +9,7 @@ import os
 import re
 import secrets
 import unicodedata
+from datetime import date
 from functools import wraps
 from pathlib import Path
 
@@ -514,6 +515,22 @@ def validate_plan(data):
     if not 0 < salary <= 100_000_000:
         raise ApiError("Salary must be greater than 0.")
 
+    other = data.get("other_amount")
+    if other in (None, ""):
+        other = 0
+    try:
+        other = int(other)
+    except (TypeError, ValueError):
+        raise ApiError("Other amount must be a whole number.")
+    if not 0 <= other <= 100_000_000:
+        raise ApiError("Other amount cannot be negative.")
+
+    raw_date = str(data.get("plan_date") or "").strip()
+    try:
+        plan_date = date.fromisoformat(raw_date) if raw_date else date.today()
+    except ValueError:
+        raise ApiError("Please enter a valid date.")
+
     name = str(data.get("name") or "").strip()[:100]
     items = data.get("items")
     if not isinstance(items, list) or not items:
@@ -541,13 +558,13 @@ def validate_plan(data):
         if amount < 0:
             raise ApiError(f"Line {i}: amount cannot be negative.")
         clean.append((purpose, category, bank, amount))
-    return salary, name, clean
+    return {"salary": salary, "other_amount": other, "plan_date": plan_date, "name": name, "items": clean}
 
 
 def fetch_plan(plan_id, user_id):
     db = get_db()
     plan = db.execute(
-        "SELECT id, name, salary, updated_at FROM plans WHERE id = %s AND user_id = %s", (plan_id, user_id)
+        "SELECT id, name, salary, other_amount, plan_date, updated_at FROM plans WHERE id = %s AND user_id = %s", (plan_id, user_id)
     ).fetchone()
     if plan is None:
         raise ApiError("Plan not found.", 404)
@@ -555,6 +572,7 @@ def fetch_plan(plan_id, user_id):
         "SELECT purpose, category, bank, amount FROM plan_items WHERE plan_id = %s ORDER BY position", (plan_id,)
     ).fetchall()
     plan["updated_at"] = plan["updated_at"].isoformat()
+    plan["plan_date"] = plan["plan_date"].isoformat()
     return plan
 
 
@@ -575,12 +593,14 @@ def duplicate_salary(salary):
 @login_required
 def list_plans():
     rows = get_db().execute(
-        """SELECT p.id, p.name, p.salary, COUNT(i.id) AS item_count, COALESCE(SUM(i.amount), 0) AS allocated
+        """SELECT p.id, p.name, p.salary, p.other_amount, p.plan_date, COUNT(i.id) AS item_count, COALESCE(SUM(i.amount), 0) AS allocated
              FROM plans p LEFT JOIN plan_items i ON i.plan_id = p.id
             WHERE p.user_id = %s
             GROUP BY p.id ORDER BY p.salary""",
         (session["user_id"],),
     ).fetchall()
+    for row in rows:
+        row["plan_date"] = row["plan_date"].isoformat()
     return jsonify(plans=rows)
 
 
@@ -593,36 +613,38 @@ def get_plan(plan_id):
 @app.post("/api/plans")
 @login_required
 def create_plan():
-    salary, name, items = validate_plan(json_body())
+    plan = validate_plan(json_body())
     db = get_db()
     try:
         with db.transaction():
             plan_id = db.execute(
-                "INSERT INTO plans (user_id, name, salary) VALUES (%s, %s, %s) RETURNING id",
-                (session["user_id"], name, salary),
+                """INSERT INTO plans (user_id, name, salary, other_amount, plan_date)
+                   VALUES (%s, %s, %s, %s, %s) RETURNING id""",
+                (session["user_id"], plan["name"], plan["salary"], plan["other_amount"], plan["plan_date"]),
             ).fetchone()["id"]
-            write_items(db, plan_id, items)
+            write_items(db, plan_id, plan["items"])
     except errors.UniqueViolation:
-        raise duplicate_salary(salary)
+        raise duplicate_salary(plan["salary"])
     return jsonify(fetch_plan(plan_id, session["user_id"])), 201
 
 
 @app.put("/api/plans/<int:plan_id>")
 @login_required
 def update_plan(plan_id):
-    salary, name, items = validate_plan(json_body())
+    plan = validate_plan(json_body())
     db = get_db()
     try:
         with db.transaction():
             updated = db.execute(
-                "UPDATE plans SET name = %s, salary = %s, updated_at = now() WHERE id = %s AND user_id = %s RETURNING id",
-                (name, salary, plan_id, session["user_id"]),
+                """UPDATE plans SET name = %s, salary = %s, other_amount = %s, plan_date = %s, updated_at = now()
+                    WHERE id = %s AND user_id = %s RETURNING id""",
+                (plan["name"], plan["salary"], plan["other_amount"], plan["plan_date"], plan_id, session["user_id"]),
             ).fetchone()
             if updated is None:
                 raise ApiError("Plan not found.", 404)
-            write_items(db, plan_id, items)
+            write_items(db, plan_id, plan["items"])
     except errors.UniqueViolation:
-        raise duplicate_salary(salary)
+        raise duplicate_salary(plan["salary"])
     return jsonify(fetch_plan(plan_id, session["user_id"]))
 
 

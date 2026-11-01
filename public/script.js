@@ -48,6 +48,16 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+// Gross credit = salary + any other money credited with it (bonus, reimbursement, ...).
+function grossOf(plan) {
+  return plan.salary + (plan.other_amount || 0);
+}
+
+function todayISO() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 function parseAmount(text) {
   const cleaned = String(text).replace(/[₹,\s]/g, "");
   return /^\d+$/.test(cleaned) ? Number(cleaned) : NaN;
@@ -304,7 +314,7 @@ function renderPlanList() {
   $("empty-list").hidden = plans.length > 0;
 
   plans.forEach((plan) => {
-    const balanced = plan.allocated === plan.salary;
+    const balanced = plan.allocated === grossOf(plan);
     const item = el(
       "li",
       {},
@@ -322,7 +332,7 @@ function renderPlanList() {
         }),
         el("span", {
           className: "dot " + (balanced ? "ok" : "warn"),
-          title: balanced ? "Fully allocated" : "Allocation does not match salary",
+          title: balanced ? "Fully allocated" : "Allocation does not match total credit",
         })
       )
     );
@@ -389,11 +399,15 @@ function renderTiles(container, totals, total, labelFor, colorFor) {
 function renderPlan(plan) {
   const items = plan.items;
   const total = items.reduce((sum, item) => sum + item.amount, 0);
-  const left = plan.salary - total;
+  const gross = grossOf(plan);
+  const left = gross - total;
 
   $("plan-title").textContent = formatINR(plan.salary);
   $("plan-name").textContent = plan.name || "Salary plan";
-  $("stat-salary").textContent = formatINR(plan.salary);
+  $("stat-salary").textContent = formatINR(gross);
+  $("stat-salary").title = plan.other_amount
+    ? `Salary ${formatINR(plan.salary)} + other ${formatINR(plan.other_amount)}`
+    : "";
   $("stat-allocated").textContent = formatINR(total);
   $("stat-left-label").textContent = left < 0 ? "Over-allocated" : "Unallocated";
   $("stat-left").textContent = formatINR(Math.abs(left));
@@ -799,11 +813,18 @@ function readRows() {
   }));
 }
 
+function readOther() {
+  const text = editor.other_amount.value.trim();
+  return text === "" ? 0 : parseAmount(text);
+}
+
 function updateEditorTotal() {
-  const salary = parseAmount(editor.salary.value);
+  const base = parseAmount(editor.salary.value);
+  const other = readOther();
+  const salary = base + (Number.isNaN(other) ? 0 : other);
   const total = readRows().reduce((sum, r) => sum + (Number.isNaN(r.amount) ? 0 : r.amount), 0);
   const box = $("editor-total");
-  if (Number.isNaN(salary)) {
+  if (Number.isNaN(base)) {
     box.textContent = `Allocated ${formatINR(total)}`;
     box.className = "editor-total";
     return;
@@ -814,7 +835,7 @@ function updateEditorTotal() {
       ? `Allocated ${formatINR(total)} of ${formatINR(salary)} — fully allocated ✓`
       : left > 0
         ? `Allocated ${formatINR(total)} of ${formatINR(salary)} — ${formatINR(left)} left to allocate`
-        : `Allocated ${formatINR(total)} of ${formatINR(salary)} — ${formatINR(-left)} over salary`;
+        : `Allocated ${formatINR(total)} of ${formatINR(salary)} — ${formatINR(-left)} over total credit`;
   box.className = "editor-total " + (left === 0 ? "ok" : "warn");
 }
 
@@ -824,9 +845,8 @@ function openEditor(plan, presetSalary) {
   $("editor-title").textContent = plan ? "Edit plan" : "New plan";
   editor.salary.value = plan ? plan.salary.toLocaleString("en-IN") : presetSalary ? presetSalary.toLocaleString("en-IN") : "";
   editor.name.value = plan ? plan.name : "";
-  const now = new Date();
-  editor.plan_date.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  editor.other_amount.value = "";
+  editor.plan_date.value = plan && plan.plan_date ? plan.plan_date : todayISO();
+  editor.other_amount.value = plan && plan.other_amount ? plan.other_amount.toLocaleString("en-IN") : "";
   rowsBox.replaceChildren();
   (plan ? plan.items : [{ purpose: "", category: "fixed", bank: "", amount: "" }]).forEach((item) => addRow(item));
   updateEditorTotal();
@@ -848,20 +868,32 @@ editor.addEventListener("submit", async (event) => {
     setError(editor, "Please enter a valid salary amount.");
     return;
   }
+  const other = readOther();
+  if (Number.isNaN(other)) {
+    setError(editor, "Other amount must be a whole number.");
+    return;
+  }
+  const gross = salary + other;
   const badRow = items.findIndex((item) => !item.purpose || Number.isNaN(item.amount));
   if (badRow !== -1) {
     setError(editor, `Line ${badRow + 1}: fill in a purpose and a whole-number amount.`);
     return;
   }
   const total = items.reduce((sum, item) => sum + item.amount, 0);
-  if (total !== salary && !confirm(`The lines add up to ${formatINR(total)}, not ${formatINR(salary)}. Save anyway?`)) {
+  if (total !== gross && !confirm(`The lines add up to ${formatINR(total)}, not ${formatINR(gross)}. Save anyway?`)) {
     return;
   }
 
   try {
     const saved = await api(editingId ? `/api/plans/${editingId}` : "/api/plans", {
       method: editingId ? "PUT" : "POST",
-      body: JSON.stringify({ salary, name: editor.name.value.trim(), items }),
+      body: JSON.stringify({
+        salary,
+        other_amount: other,
+        plan_date: editor.plan_date.value,
+        name: editor.name.value.trim(),
+        items,
+      }),
     });
     toast("Plan saved.");
     currentPlan = saved;

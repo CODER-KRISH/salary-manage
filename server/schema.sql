@@ -63,3 +63,8 @@ CREATE TABLE IF NOT EXISTS plan_items (
 );
 
 CREATE INDEX IF NOT EXISTS plan_items_plan_id_idx ON plan_items (plan_id);
+
+-- Extra money credited with the salary (bonus, reimbursement, ...). The split is checked
+-- against salary + other_amount (the gross credit). plan_date is the date the plan is for.
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS other_amount INTEGER NOT NULL DEFAULT 0 CHECK (other_amount >= 0);
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS plan_date DATE NOT NULL DEFAULT CURRENT_DATE;
