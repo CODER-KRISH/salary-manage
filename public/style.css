@@ -5,6 +5,7 @@
   --muted: #697389;
   --border: #e2e7f0;
   --field: #f8f9fc;
+  --surface: #f3f6fb; /* panels inside a card (tiles, detail boxes): set apart from --card */
   --accent: #4263eb;
   --accent-hover: #3451d1;
   --accent-soft: #edf1ff;
@@ -46,6 +47,7 @@
     --muted: #96a0b5;
     --border: #2b3650;
     --field: #161f31;
+    --surface: #243050;
     --accent: #6d8bff;
     --accent-hover: #87a0ff;
     --accent-soft: #233158;
@@ -74,6 +76,7 @@
   --muted: #96a0b5;
   --border: #2b3650;
   --field: #161f31;
+  --surface: #243050;
   --accent: #6d8bff;
   --accent-hover: #87a0ff;
   --accent-soft: #233158;
@@ -694,7 +697,7 @@ input[readonly] {
 
 .profile-details div {
   padding: 12px 14px;
-  background: var(--field);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
 }
@@ -1299,11 +1302,12 @@ input[readonly] {
 }
 
 .tile {
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--tile-color, var(--accent)) 25%, var(--border));
   border-left: 4px solid var(--tile-color, var(--accent));
   border-radius: 10px;
   padding: 10px 12px;
-  background: var(--card);
+  /* Nested in a .card: use the panel surface, lightly tinted with the tile's colour. */
+  background: color-mix(in srgb, var(--tile-color, var(--accent)) 10%, var(--surface));
   transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
   animation: fade-up 0.35s var(--ease) backwards;
   animation-delay: calc(var(--i, 0) * 40ms);
@@ -1442,7 +1446,7 @@ tfoot td {
   margin: 18px 0 14px;
   padding: 12px 14px;
   border-radius: 10px;
-  background: var(--field);
+  background: var(--surface);
   font-weight: 600;
   font-size: 0.92rem;
   transition: color 0.2s var(--ease), background-color 0.2s var(--ease);
