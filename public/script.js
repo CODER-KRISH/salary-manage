@@ -592,7 +592,7 @@ function updateSidebarHead() {
   const del = $("bulk-delete-btn");
   del.hidden = !selecting;
   del.disabled = count === 0;
-  $("bulk-delete-count").textContent = count;
+  $("bulk-delete-count").textContent = String(count).padStart(2, "0"); // 01..09, then 10, 11, ...
 }
 
 function setSelecting(on) {
