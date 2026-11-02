@@ -21,6 +21,19 @@
   --savings: #f59f00;
   --consumption: #e8590c;
   --buffer: #7048e8;
+
+  /* Page backdrop (light): softer version of the blue mesh gradient. */
+  --backdrop-from: #d3e1f5;
+  --backdrop-mid: #d3e1f5;
+  --backdrop-to: #d3e1f5;
+  --backdrop-art:
+    radial-gradient(ellipse 72% 80% at 0% 0%, #8fdcff 0%, rgba(120, 195, 255, 0.55) 45%, transparent 100%),
+    radial-gradient(ellipse 40% 50% at 100% 0%, #ffffff 0%, rgba(240, 246, 255, 0.6) 45%, transparent 100%),
+    radial-gradient(ellipse 58% 62% at 100% 100%, #ffffff 0%, rgba(245, 249, 255, 0.7) 40%, transparent 100%),
+    radial-gradient(ellipse 26% 30% at 100% 46%, rgba(170, 200, 235, 0.6) 0%, transparent 100%),
+    radial-gradient(ellipse 45% 55% at 0% 62%, #5f9cf0 0%, rgba(95, 156, 240, 0.5) 50%, transparent 100%),
+    radial-gradient(ellipse 45% 40% at 0% 100%, #3d74d0 0%, transparent 100%),
+    radial-gradient(ellipse 34% 36% at 40% 100%, rgba(120, 160, 225, 0.8) 0%, transparent 100%);
 }
 
 /* Dark theme: follows the system setting unless the user picked a theme with the
@@ -41,6 +54,17 @@
     --danger-soft: rgba(255, 107, 107, 0.14);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
     --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.4);
+    --backdrop-from: #03060d;
+    --backdrop-mid: #03060d;
+    --backdrop-to: #03060d;
+    --backdrop-art:
+    radial-gradient(ellipse 72% 80% at 0% 0%, #6fd0ff 0%, rgba(60, 160, 250, 0.6) 40%, transparent 100%),
+    radial-gradient(ellipse 40% 50% at 100% 0%, #e2eeff 0%, rgba(185, 210, 245, 0.4) 40%, transparent 100%),
+    radial-gradient(ellipse 58% 62% at 100% 100%, #f6f9ff 0%, rgba(215, 228, 248, 0.6) 38%, transparent 100%),
+    radial-gradient(ellipse 26% 30% at 100% 46%, rgba(40, 95, 140, 0.6) 0%, transparent 100%),
+    radial-gradient(ellipse 45% 55% at 0% 62%, #1856cc 0%, rgba(24, 86, 204, 0.5) 50%, transparent 100%),
+    radial-gradient(ellipse 45% 40% at 0% 100%, #062258 0%, transparent 100%),
+    radial-gradient(ellipse 34% 36% at 40% 100%, rgba(32, 62, 125, 0.85) 0%, transparent 100%);
   }
 }
 
@@ -59,6 +83,17 @@
   --danger-soft: rgba(255, 107, 107, 0.14);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
   --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.4);
+  --backdrop-from: #03060d;
+  --backdrop-mid: #03060d;
+  --backdrop-to: #03060d;
+  --backdrop-art:
+    radial-gradient(ellipse 72% 80% at 0% 0%, #6fd0ff 0%, rgba(60, 160, 250, 0.6) 40%, transparent 100%),
+    radial-gradient(ellipse 40% 50% at 100% 0%, #e2eeff 0%, rgba(185, 210, 245, 0.4) 40%, transparent 100%),
+    radial-gradient(ellipse 58% 62% at 100% 100%, #f6f9ff 0%, rgba(215, 228, 248, 0.6) 38%, transparent 100%),
+    radial-gradient(ellipse 26% 30% at 100% 46%, rgba(40, 95, 140, 0.6) 0%, transparent 100%),
+    radial-gradient(ellipse 45% 55% at 0% 62%, #1856cc 0%, rgba(24, 86, 204, 0.5) 50%, transparent 100%),
+    radial-gradient(ellipse 45% 40% at 0% 100%, #062258 0%, transparent 100%),
+    radial-gradient(ellipse 34% 36% at 40% 100%, rgba(32, 62, 125, 0.85) 0%, transparent 100%);
 }
 
 :root[data-theme="light"] {
@@ -93,6 +128,29 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
+}
+
+/* Page backdrop, fixed to the window behind everything:
+   ::before = base colour (the dark band through the middle in dark mode),
+   ::after  = blue mesh gradient: bright blue top-left, deep blue down the left,
+              pale blue top-right, near-white bottom-right (radial gradients in
+              --backdrop-art, one set per theme).
+   Colours come from --backdrop-* tokens, defined per theme. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+}
+
+body::before {
+  background: linear-gradient(115deg, var(--backdrop-from) 0%, var(--backdrop-mid) 45%, var(--backdrop-to) 100%);
+}
+
+body::after {
+  background: var(--backdrop-art);
 }
 
 h1,
@@ -358,39 +416,7 @@ input[readonly] {
   padding: 16px;
   overflow: hidden;
   isolation: isolate;
-  background: var(--bg);
-}
-
-/* Two soft colour blobs drifting slowly behind the content, on the login page and in the
-   app. Fixed to the window, so they stay put while scrolling; colours follow the theme. */
-.auth::before,
-.auth::after,
-#app-view::before,
-#app-view::after {
-  content: "";
-  position: fixed;
-  z-index: -1;
-  width: 520px;
-  height: 520px;
-  border-radius: 50%;
-  filter: blur(60px);
-  pointer-events: none;
-  animation: drift 18s ease-in-out infinite alternate;
-}
-
-.auth::before,
-#app-view::before {
-  top: -160px;
-  left: -140px;
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-}
-
-.auth::after,
-#app-view::after {
-  right: -160px;
-  bottom: -180px;
-  background: color-mix(in srgb, var(--buffer) 20%, transparent);
-  animation-delay: -9s;
+  background: transparent; /* let the body backdrop show through */
 }
 
 .auth-card {
@@ -1466,12 +1492,6 @@ tfoot td {
   }
 }
 
-@keyframes drift {
-  to {
-    transform: translate(60px, 40px) scale(1.12);
-  }
-}
-
 @keyframes modal-in {
   from {
     opacity: 0;
@@ -1509,10 +1529,6 @@ tfoot td {
   }
 
   /* Endless animations would flicker at that speed: stop them instead. */
-  .auth::before,
-  .auth::after,
-  #app-view::before,
-  #app-view::after,
   .btn.busy::before {
     animation: none !important;
   }
