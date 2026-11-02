@@ -281,5 +281,3 @@ password protection. Afterwards, put the new password in `DATABASE_URL` in `serv
 `DATABASE_URL`, `SECRET_KEY` and `COOKIE_SECURE=1` are set automatically; tables are created on each start.
 Recovery codes are stored encrypted with a key derived from `SECRET_KEY`: never change it in production,
 or existing codes can no longer be shown (they still work for resetting the password).
-
-Netlify only serves static files, so it cannot run the Flask server or PostgreSQL.
