@@ -23,6 +23,19 @@
   --consumption: #e8590c;
   --buffer: #7048e8;
 
+  /* Hover of the outlined Edit / Delete buttons. Light: solid fill + white text.
+     Dark: the same solid fill in richer, saturated colours (the pastel dark-mode
+     accents look dull as a fill). */
+  --outline-hover-bg: var(--accent);
+  --outline-hover-fg: #fff;
+  --outline-hover-border: var(--accent);
+  --danger-hover-bg: var(--danger);
+  --danger-hover-fg: #fff;
+  --danger-hover-border: var(--danger);
+  --primary-bg: var(--accent); /* solid primary buttons (Save, + New, Log in) */
+  --primary-hover-bg: var(--accent-hover);
+  --ghost-hover-bg: #5f6b82; /* Cancel / Back / Log out: solid neutral fill on hover */
+
   /* Page backdrop (light): pastel version of the black + electric-blue glow. */
   --backdrop-from: #e4eefb;
   --backdrop-mid: #e4eefb;
@@ -48,6 +61,15 @@
     --border: #2b3650;
     --field: #161f31;
     --surface: #243050;
+    --outline-hover-bg: #4263eb;
+    --outline-hover-fg: #fff;
+    --outline-hover-border: #5c7cfa;
+    --danger-hover-bg: #e03131;
+    --danger-hover-fg: #fff;
+    --danger-hover-border: #f03e3e;
+    --primary-bg: #4263eb;
+    --primary-hover-bg: #4c6ef5;
+    --ghost-hover-bg: #3d4a6b;
     --accent: #6d8bff;
     --accent-hover: #87a0ff;
     --accent-soft: #233158;
@@ -77,6 +99,15 @@
   --border: #2b3650;
   --field: #161f31;
   --surface: #243050;
+  --outline-hover-bg: #4263eb;
+  --outline-hover-fg: #fff;
+  --outline-hover-border: #5c7cfa;
+  --danger-hover-bg: #e03131;
+  --danger-hover-fg: #fff;
+  --danger-hover-border: #f03e3e;
+  --primary-bg: #4263eb;
+  --primary-hover-bg: #4c6ef5;
+  --ghost-hover-bg: #3d4a6b;
   --accent: #6d8bff;
   --accent-hover: #87a0ff;
   --accent-soft: #233158;
@@ -332,14 +363,14 @@ input[readonly] {
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: var(--primary-bg);
   color: #fff;
   box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .btn-primary:hover {
-  background: var(--accent-hover);
-  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--primary-hover-bg);
+  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--primary-bg) 60%, transparent);
 }
 
 .btn-secondary {
@@ -359,8 +390,9 @@ input[readonly] {
 }
 
 .btn-outline:hover {
-  background: var(--accent);
-  color: #fff;
+  background: var(--outline-hover-bg);
+  color: var(--outline-hover-fg);
+  border-color: var(--outline-hover-border);
   box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
@@ -371,9 +403,10 @@ input[readonly] {
 }
 
 .btn-ghost:hover {
-  color: var(--text);
-  background: var(--field);
-  border-color: color-mix(in srgb, var(--text) 25%, var(--border));
+  color: #fff;
+  background: var(--ghost-hover-bg);
+  border-color: var(--ghost-hover-bg);
+  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--ghost-hover-bg) 60%, transparent);
 }
 
 .btn-danger-ghost {
@@ -383,9 +416,9 @@ input[readonly] {
 }
 
 .btn-danger-ghost:hover {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: #fff;
+  background: var(--danger-hover-bg);
+  border-color: var(--danger-hover-border);
+  color: var(--danger-hover-fg);
   box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--danger) 55%, transparent);
 }
 
