@@ -28,15 +28,15 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0f1420;
-    --card: #171e2d;
+    --bg: #131b2c;
+    --card: #1b2438;
     --text: #e6e9f2;
     --muted: #96a0b5;
-    --border: #273047;
-    --field: #111827;
+    --border: #2b3650;
+    --field: #161f31;
     --accent: #6d8bff;
     --accent-hover: #87a0ff;
-    --accent-soft: #1e2a4a;
+    --accent-soft: #233158;
     --danger: #ff6b6b;
     --danger-soft: rgba(255, 107, 107, 0.14);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
@@ -46,15 +46,15 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0f1420;
-  --card: #171e2d;
+  --bg: #131b2c;
+  --card: #1b2438;
   --text: #e6e9f2;
   --muted: #96a0b5;
-  --border: #273047;
-  --field: #111827;
+  --border: #2b3650;
+  --field: #161f31;
   --accent: #6d8bff;
   --accent-hover: #87a0ff;
-  --accent-soft: #1e2a4a;
+  --accent-soft: #233158;
   --danger: #ff6b6b;
   --danger-soft: rgba(255, 107, 107, 0.14);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
@@ -63,6 +63,20 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+}
+
+/* Theme switch: soft cross-fade (View Transitions), or colour transitions as a fallback. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--ease);
+}
+
+.theme-fade *,
+.theme-fade *::before,
+.theme-fade *::after {
+  transition: background-color 0.4s var(--ease), color 0.4s var(--ease), border-color 0.4s var(--ease),
+    box-shadow 0.4s var(--ease) !important;
 }
 
 * {
@@ -328,24 +342,59 @@ input[readonly] {
 
 /* ---------- Auth ---------- */
 .auth {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: 100vh;
   padding: 24px 16px;
-  background:
-    radial-gradient(circle at 15% 20%, rgba(66, 99, 235, 0.18), transparent 40%),
-    radial-gradient(circle at 85% 80%, rgba(112, 72, 232, 0.16), transparent 40%),
-    var(--bg);
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--bg);
+}
+
+/* Two soft colour blobs drifting slowly behind the content, on the login page and in the
+   app. Fixed to the window, so they stay put while scrolling; colours follow the theme. */
+.auth::before,
+.auth::after,
+#app-view::before,
+#app-view::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  filter: blur(60px);
+  pointer-events: none;
+  animation: drift 18s ease-in-out infinite alternate;
+}
+
+.auth::before,
+#app-view::before {
+  top: -160px;
+  left: -140px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.auth::after,
+#app-view::after {
+  right: -160px;
+  bottom: -180px;
+  background: color-mix(in srgb, var(--buffer) 20%, transparent);
+  animation-delay: -9s;
 }
 
 .auth-card {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  max-width: 400px;
-  padding: 32px 28px;
-  background: var(--card);
+  max-width: 420px;
+  padding: 32px 28px 26px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: 18px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
 }
 
 .auth-card > .muted {
@@ -354,6 +403,7 @@ input[readonly] {
 }
 
 .tabs {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
@@ -364,7 +414,26 @@ input[readonly] {
   border-radius: 12px;
 }
 
+/* White pill behind the active tab; slides across when the tab changes. */
+.tab-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  background: var(--card);
+  border-radius: 9px;
+  box-shadow: var(--shadow);
+  transition: transform 0.38s var(--ease);
+}
+
+.tabs[data-active="register"] .tab-indicator {
+  transform: translateX(calc(100% + 4px));
+}
+
 .tab {
+  position: relative;
+  z-index: 1;
   padding: 8px;
   font: inherit;
   font-size: 0.9rem;
@@ -374,17 +443,115 @@ input[readonly] {
   border: none;
   border-radius: 9px;
   cursor: pointer;
-  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  transition: color 0.25s var(--ease);
 }
 
-.tab:hover {
-  color: var(--text);
-}
-
+.tab:hover,
 .tab.active {
-  background: var(--card);
   color: var(--text);
-  box-shadow: var(--shadow);
+}
+
+/* The card height eases inside this box; the padding/negative margin keeps focus rings unclipped. */
+.auth-forms {
+  overflow: hidden;
+  padding: 4px;
+  margin: -4px;
+}
+
+.auth-switch {
+  margin: -4px 0 0;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Password input with an eye button inside, on the right. */
+.password-field {
+  position: relative;
+  display: block;
+}
+
+.password-field input {
+  padding-right: 44px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+
+.password-toggle:hover {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.password-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Four-bar password strength meter. */
+.strength {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.strength i {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background-color 0.3s var(--ease);
+}
+
+.strength[data-score="1"] i:nth-child(-n + 1) {
+  background: var(--danger);
+}
+
+.strength[data-score="2"] i:nth-child(-n + 2) {
+  background: var(--warn);
+}
+
+.strength[data-score="3"] i:nth-child(-n + 3) {
+  background: var(--savings);
+}
+
+.strength[data-score="4"] i {
+  background: var(--ok);
+}
+
+/* Submit button while its request runs: label stays, spinner in front. */
+.btn.busy {
+  opacity: 0.85;
+  cursor: progress;
+}
+
+.btn.busy::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
 }
 
 /* ---------- App layout ---------- */
@@ -738,6 +905,13 @@ input[readonly] {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+
+/* Own stacking layer, so the background blobs (z-index -1) sit above the page colour. */
+#app-view {
+  position: relative;
+  min-height: 100vh;
+  isolation: isolate;
 }
 
 .layout {
@@ -1289,7 +1463,6 @@ tfoot td {
   animation: fade-up 0.35s var(--ease) backwards;
 }
 
-.auth-card form,
 .form-error {
   animation: fade-in 0.25s var(--ease) backwards;
 }
@@ -1311,6 +1484,18 @@ tfoot td {
   to {
     opacity: 0;
     transform: translateX(12px);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translate(60px, 40px) scale(1.12);
   }
 }
 
@@ -1348,6 +1533,15 @@ tfoot td {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /* Endless animations would flicker at that speed: stop them instead. */
+  .auth::before,
+  .auth::after,
+  #app-view::before,
+  #app-view::after,
+  .btn.busy::before {
+    animation: none !important;
   }
 }
 

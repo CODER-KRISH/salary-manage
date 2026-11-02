@@ -28,48 +28,63 @@
       <div class="brand brand-lg"><span class="logo">₹</span> Salary Manager</div>
       <p class="muted">Plan how every salary is split across savings, investments and spending.</p>
 
-      <div class="tabs" role="tablist">
-        <button type="button" class="tab active" data-tab="login" role="tab">Log in</button>
-        <button type="button" class="tab" data-tab="register" role="tab">Create account</button>
+      <div class="tabs" role="tablist" aria-label="Log in or create an account" data-active="login">
+        <span class="tab-indicator" aria-hidden="true"></span>
+        <button type="button" class="tab active" data-tab="login" role="tab" id="login-tab"
+          aria-selected="true" aria-controls="login-form">Log in</button>
+        <button type="button" class="tab" data-tab="register" role="tab" id="register-tab"
+          aria-selected="false" aria-controls="register-form" tabindex="-1">Create account</button>
       </div>
 
-      <form id="login-form" class="stack" autocomplete="on">
-        <label>Username
-          <input name="username" autocomplete="username" required>
-        </label>
-        <label>Password
-          <input name="password" type="password" autocomplete="current-password" required>
-        </label>
-        <div class="row-end">
-          <button type="button" class="link-btn" id="forgot-btn">Forgot username or password?</button>
-        </div>
-        <p class="form-error" hidden></p>
-        <button type="submit" class="btn btn-primary btn-block">Log in</button>
-      </form>
+      <div class="auth-forms" id="auth-forms">
+        <form id="login-form" class="stack" autocomplete="on" role="tabpanel" aria-labelledby="login-tab">
+          <label>Username
+            <input name="username" autocomplete="username" required>
+          </label>
+          <label>Password
+            <span class="password-field">
+              <input name="password" type="password" autocomplete="current-password" required>
+            </span>
+          </label>
+          <div class="row-end">
+            <button type="button" class="link-btn" id="forgot-btn">Forgot username or password?</button>
+          </div>
+          <p class="form-error" role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary btn-block">Log in</button>
+          <p class="auth-switch">New here? <button type="button" class="link-btn" data-switch-to="register">Create an account</button></p>
+        </form>
 
-      <form id="register-form" class="stack" autocomplete="off" hidden>
-        <div class="name-row">
-          <label>First name
-            <input name="first_name" autocomplete="given-name" maxlength="50" required>
+        <form id="register-form" class="stack" autocomplete="off" role="tabpanel" aria-labelledby="register-tab" hidden>
+          <div class="name-row">
+            <label>First name
+              <input name="first_name" autocomplete="given-name" maxlength="50" required>
+            </label>
+            <label>Last name
+              <input name="last_name" autocomplete="family-name" maxlength="50" required>
+            </label>
+          </div>
+          <label>Username
+            <input name="username" autocomplete="username" minlength="3" maxlength="30" required>
+            <span class="hint" id="username-hint">3–30 characters: letters, numbers, dot, dash or underscore.</span>
           </label>
-          <label>Last name
-            <input name="last_name" autocomplete="family-name" maxlength="50" required>
+          <label>Password
+            <span class="password-field">
+              <input name="password" type="password" autocomplete="new-password" minlength="8" required>
+            </span>
+            <span class="strength" id="strength-meter" data-score="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="hint" id="strength-hint">At least 8 characters.</span>
           </label>
-        </div>
-        <label>Username
-          <input name="username" autocomplete="username" minlength="3" maxlength="30" required>
-          <span class="hint" id="username-hint">3–30 characters: letters, numbers, dot, dash or underscore.</span>
-        </label>
-        <label>Password
-          <input name="password" type="password" autocomplete="new-password" minlength="8" required>
-          <span class="hint">At least 8 characters.</span>
-        </label>
-        <label>Confirm password
-          <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
-        </label>
-        <p class="form-error" hidden></p>
-        <button type="submit" class="btn btn-primary btn-block">Create account</button>
-      </form>
+          <label>Confirm password
+            <span class="password-field">
+              <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
+            </span>
+            <span class="hint" id="confirm-hint" hidden></span>
+          </label>
+          <p class="form-error" role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary btn-block">Create account</button>
+          <p class="auth-switch">Already have an account? <button type="button" class="link-btn" data-switch-to="login">Log in</button></p>
+        </form>
+      </div>
     </div>
   </main>
 

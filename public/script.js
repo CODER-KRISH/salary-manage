@@ -22,6 +22,7 @@ const selectedIds = new Set(); // plans ticked for deletion
 // No saved choice = follow the system setting. The button switches to the opposite of what
 // is shown now and remembers it in localStorage (the inline script in index.html applies it early).
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const SUN_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
 const MOON_SVG =
@@ -31,29 +32,57 @@ function currentTheme() {
   return document.documentElement.dataset.theme || (darkQuery.matches ? "dark" : "light");
 }
 
-function updateThemeButtons() {
+function updateThemeButtons({ spin = false } = {}) {
   const dark = currentTheme() === "dark";
   document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
     button.innerHTML = dark ? SUN_SVG : MOON_SVG;
     button.title = dark ? "Switch to light mode" : "Switch to dark mode";
     button.setAttribute("aria-label", button.title);
+    if (spin && !reduceMotion.matches) {
+      button.firstChild.animate(
+        [
+          { opacity: 0, transform: "rotate(-90deg) scale(0.6)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 400, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+      );
+    }
   });
 }
 
+// Fade the whole page softly from the old colours to the new ones. Browsers with View
+// Transitions cross-fade a snapshot; others get a short colour transition on every element.
+let themeFadeTimer;
+function fadeTheme(change) {
+  if (reduceMotion.matches) return change();
+  if (document.startViewTransition) return document.startViewTransition(change);
+  const root = document.documentElement;
+  root.classList.add("theme-fade");
+  change();
+  clearTimeout(themeFadeTimer);
+  themeFadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 450);
+}
+
 function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
+  fadeTheme(() => {
+    document.documentElement.dataset.theme = theme;
+    updateThemeButtons({ spin: true });
+  });
   try {
     localStorage.setItem("theme", theme);
   } catch {
     // Storage blocked (private mode): the choice lasts until the page is reloaded.
   }
-  updateThemeButtons();
 }
 
 document.querySelectorAll("[data-theme-toggle]").forEach((button) =>
   button.addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"))
 );
-darkQuery.addEventListener("change", updateThemeButtons);
+// System theme changed while following it: fade just like a button click.
+darkQuery.addEventListener("change", () => {
+  if (document.documentElement.dataset.theme) updateThemeButtons();
+  else fadeTheme(() => updateThemeButtons({ spin: true }));
+});
 updateThemeButtons();
 
 async function api(path, options = {}) {
@@ -146,23 +175,142 @@ function showAuth() {
   $("auth-view").hidden = false;
 }
 
-function switchTab(name) {
-  document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
-  $("login-form").hidden = name !== "login";
-  $("register-form").hidden = name !== "register";
+const AUTH_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+
+// Soft switch between the login and register forms: the old form fades out, then the
+// new one fades in while the card height eases to fit. Web Animations leave no classes
+// behind, so nothing replays (and blinks) when the switch ends.
+function switchTab(name, { animate = true, focus = false } = {}) {
+  document.querySelectorAll(".tab").forEach((tab) => {
+    const on = tab.dataset.tab === name;
+    tab.classList.toggle("active", on);
+    tab.setAttribute("aria-selected", on);
+    tab.tabIndex = on ? 0 : -1;
+  });
+  document.querySelector(".tabs").dataset.active = name;
+
+  const box = $("auth-forms");
+  const forms = [$("login-form"), $("register-form")];
+  // A quick second click: stop the running switch and start from what is on screen.
+  [box, ...forms].forEach((node) => node.getAnimations().forEach((anim) => anim.cancel()));
+  const from = forms.find((form) => !form.hidden);
+  const to = $(name + "-form");
+
+  const show = () => {
+    forms.forEach((form) => (form.hidden = form !== to));
+    if (focus) to.querySelector("input").focus({ preventScroll: true });
+  };
+  if (from === to || !animate || reduceMotion.matches || $("auth-view").hidden) {
+    show();
+    return;
+  }
+
+  setError(from, "");
+  from
+    .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out", fill: "forwards" })
+    .finished.then(() => {
+      const startHeight = box.offsetHeight;
+      show();
+      from.getAnimations().forEach((anim) => anim.cancel());
+      box.animate([{ height: startHeight + "px" }, { height: box.offsetHeight + "px" }], {
+        duration: 260,
+        easing: AUTH_EASE,
+      });
+      to.animate(
+        [
+          { opacity: 0, transform: "translateY(6px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 260, easing: AUTH_EASE }
+      );
+    })
+    .catch(() => {}); // cancelled by a newer switch
 }
 
-document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
+document.querySelectorAll(".tab").forEach((tab) =>
+  tab.addEventListener("click", () => switchTab(tab.dataset.tab, { focus: true }))
+);
+document.querySelectorAll("[data-switch-to]").forEach((button) =>
+  button.addEventListener("click", () => switchTab(button.dataset.switchTo, { focus: true }))
+);
+
+// Arrow keys move between the two tabs (standard tablist keyboard behaviour).
+document.querySelector(".tabs").addEventListener("keydown", (event) => {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  const next = event.key === "ArrowLeft" || event.key === "Home" ? "login" : "register";
+  switchTab(next);
+  $(next + "-tab").focus();
+});
+
+// Show/hide toggle on every password field; Caps Lock warning while typing.
+const EYE_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.17 4.19"/><path d="M6.61 6.61A17.4 17.4 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.39-1.61"/><path d="m2 2 20 20"/></svg>';
+
+function setPasswordVisible(button, input, visible) {
+  input.type = visible ? "text" : "password";
+  button.innerHTML = visible ? EYE_OFF_SVG : EYE_SVG;
+  button.setAttribute("aria-pressed", visible);
+  button.title = visible ? "Hide password" : "Show password";
+  button.setAttribute("aria-label", button.title);
+}
+
+document.querySelectorAll(".password-field").forEach((field) => {
+  const input = field.querySelector("input");
+  const button = el("button", { type: "button", className: "password-toggle" });
+  setPasswordVisible(button, input, false);
+  button.addEventListener("click", () => {
+    setPasswordVisible(button, input, input.type === "password");
+    input.focus();
+  });
+  field.append(button);
+
+  const caps = el("span", { className: "hint bad caps-hint", hidden: true }, "Caps Lock is on.");
+  field.after(caps);
+  const checkCaps = (event) => {
+    if (event.getModifierState) caps.hidden = !event.getModifierState("CapsLock");
+  };
+  input.addEventListener("keydown", checkCaps);
+  input.addEventListener("keyup", checkCaps);
+  input.addEventListener("blur", () => (caps.hidden = true));
+  // A reset form hides typed passwords again.
+  input.form.addEventListener("reset", () => setPasswordVisible(button, input, false));
+});
+
+// Disable the submit button and show a spinner while the request runs.
+async function withBusy(form, task) {
+  const submit = form.querySelector('[type="submit"]');
+  submit.disabled = true;
+  submit.classList.add("busy");
+  try {
+    return await task();
+  } finally {
+    submit.disabled = false;
+    submit.classList.remove("busy");
+  }
+}
+
+function shakeCard() {
+  if (reduceMotion.matches) return;
+  document.querySelector(".auth-card").animate(
+    [0, -6, 6, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+    { duration: 360, easing: "ease-out" }
+  );
+}
 
 $("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
   setError(form, "");
   try {
-    const user = await api("/api/login", {
-      method: "POST",
-      body: JSON.stringify({ username: form.username.value, password: form.password.value }),
-    });
+    const user = await withBusy(form, () =>
+      api("/api/login", {
+        method: "POST",
+        body: JSON.stringify({ username: form.username.value, password: form.password.value }),
+      })
+    );
     form.reset();
     startApp(user.username);
   } catch (err) {
@@ -171,6 +319,7 @@ $("login-form").addEventListener("submit", async (event) => {
       ? ` Try again after ${new Date(lockedUntil).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`
       : "";
     setError(form, err.message + until);
+    shakeCard();
   }
 });
 
@@ -214,30 +363,67 @@ const registerForm = $("register-form");
 const usernameHint = $("username-hint");
 watchUsername(registerForm.username, usernameHint);
 
+// Rough password strength: length plus variety of character types. Only a guide;
+// the server still enforces the real rule (at least 8 characters).
+const STRENGTH_LABELS = ["At least 8 characters.", "Weak password.", "Fair password.", "Good password.", "Strong password."];
+
+function passwordScore(password) {
+  if (password.length < 8) return password ? 1 : 0;
+  const variety = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(password)).length;
+  let score = 1 + (variety >= 2) + (variety >= 3 || password.length >= 12);
+  if (variety >= 3 && password.length >= 12) score = 4;
+  return Math.min(score, 4);
+}
+
+function updatePasswordHints() {
+  const { password, confirm } = registerForm;
+  const score = passwordScore(password.value);
+  $("strength-meter").dataset.score = score;
+  const short = password.value && password.value.length < 8;
+  setHint($("strength-hint"), short ? "Too short: at least 8 characters." : STRENGTH_LABELS[score],
+    short || score === 1 ? "bad" : score >= 3 ? "ok" : "");
+
+  const confirmHint = $("confirm-hint");
+  confirmHint.hidden = !confirm.value;
+  if (confirm.value) {
+    const match = confirm.value === password.value;
+    setHint(confirmHint, match ? "Passwords match." : "Passwords do not match yet.", match ? "ok" : "bad");
+  }
+}
+
+registerForm.password.addEventListener("input", updatePasswordHints);
+registerForm.confirm.addEventListener("input", updatePasswordHints);
+registerForm.addEventListener("reset", () => setTimeout(updatePasswordHints));
+
 registerForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
   setError(form, "");
   if (form.password.value !== form.confirm.value) {
     setError(form, "Passwords do not match.");
+    shakeCard();
+    form.confirm.focus();
     return;
   }
   try {
-    const user = await api("/api/register", {
-      method: "POST",
-      body: JSON.stringify({
-        first_name: form.first_name.value,
-        last_name: form.last_name.value,
-        username: form.username.value,
-        password: form.password.value,
-      }),
-    });
+    const user = await withBusy(form, () =>
+      api("/api/register", {
+        method: "POST",
+        body: JSON.stringify({
+          first_name: form.first_name.value,
+          last_name: form.last_name.value,
+          username: form.username.value,
+          password: form.password.value,
+        }),
+      })
+    );
     form.reset();
-    usernameHint.className = "hint";
+    setHint(usernameHint, USERNAME_RULES);
     await startApp(user.username);
     showNewRecoveryCode(user.recovery_code, user.username);
   } catch (err) {
     setError(form, err.message);
+    shakeCard();
   }
 });
 
