@@ -1665,6 +1665,22 @@ tfoot td {
     display: none;
   }
 
+  /* "+ New" becomes a square plus button. */
+  #new-plan-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+
+  #new-plan-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  #new-plan-btn .btn-label {
+    display: none;
+  }
+
   /* ----- Phone: compact layout ----- */
   .layout {
     gap: 14px;
