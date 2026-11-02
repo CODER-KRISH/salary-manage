@@ -125,13 +125,13 @@ def username_taken(username, except_user_id=None):
 
 
 def taken_message(username):
-    return f'The username "{username}" is already taken. Please choose another one.'
+    return f'Username "{username}" is already taken.'
 
 
 def validate_new_username(username, except_user_id=None):
     """Same rules for creating an account and for renaming one."""
     if not USERNAME_RE.match(username):
-        raise ApiError("Username must be 3-30 characters: letters, numbers, dot, dash or underscore.")
+        raise ApiError("Username: 3-30 letters, numbers, dot, dash or _.")
     if username_taken(username, except_user_id):
         raise ApiError(taken_message(username), 409)
 
@@ -149,7 +149,7 @@ def clean_name(value, label):
     if not name:
         raise ApiError(f"{label} is required.")
     if len(name) > MAX_NAME or not is_valid_name(name):
-        raise ApiError(f"{label} may only contain letters, spaces, apostrophes, dots and hyphens (max {MAX_NAME}).")
+        raise ApiError(f"{label}: use letters, spaces, ' . - only.")
     return name
 
 
@@ -219,7 +219,7 @@ def validate_new_password(password):
 
 def locked_error(locked_until):
     return ApiError(
-        f"Too many failed login attempts. This account is locked for {LOCKOUT_HOURS} hours.",
+        f"Account locked for {LOCKOUT_HOURS} hours.",
         423,
         locked_until=locked_until.isoformat(),
     )
@@ -231,7 +231,7 @@ def locked_error(locked_until):
 def username_available():
     username = request.args.get("username", "").strip()
     if not USERNAME_RE.match(username):
-        return jsonify(available=False, error="3-30 characters: letters, numbers, dot, dash or underscore.")
+        return jsonify(available=False, error="3-30 letters, numbers, dot, dash or _.")
     if username_taken(username):
         return jsonify(available=False, error=taken_message(username))
     return jsonify(available=True)
@@ -276,7 +276,8 @@ def login():
         (username,),
     ).fetchone()
     if row is None:
-        raise ApiError("Invalid username or password.", 401)
+        # Saying which part is wrong reveals nothing new: /api/username-available already does.
+        raise ApiError("Username not found.", 401, field="username")
     # A lock expires on its own once locked_until has passed.
     if row["locked"]:
         raise locked_error(row["locked_until"])
@@ -295,7 +296,12 @@ def login():
         if result["locked_until"] is not None:
             raise locked_error(result["locked_until"])
         left = MAX_LOGIN_ATTEMPTS - result["failed_attempts"]
-        raise ApiError(f"Invalid username or password. {left} attempt{'s' if left != 1 else ''} left.", 401)
+        raise ApiError(
+            f"Invalid Password, {left} attempt{'s' if left != 1 else ''} left.",
+            401,
+            field="password",
+            attempts_left=left,
+        )
 
     db.execute("UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = %s", (row["id"],))
     start_session(row)
@@ -347,11 +353,11 @@ def show_recovery_code():
     """Show the current recovery code again (requires the password)."""
     row = require_current_password(get_db(), json_body().get("current_password"))
     if not row["recovery_enc"]:
-        raise ApiError("You do not have a recovery code yet. Create one first.", 404)
+        raise ApiError("No recovery code yet. Create one first.", 404)
     try:
         code = fernet.decrypt(row["recovery_enc"].encode()).decode()
     except InvalidToken:  # SECRET_KEY was changed since the code was created
-        raise ApiError("Your recovery code cannot be shown. Please create a new one.", 409)
+        raise ApiError("Code can't be shown. Create a new one.", 409)
     return jsonify(recovery_code=code)
 
 
@@ -373,14 +379,14 @@ def find_account():
         "SELECT COUNT(*) AS n FROM recovery_attempts WHERE ip = %s AND created_at > now() - interval '1 hour'", (ip,)
     ).fetchone()["n"]
     if tries >= FIND_ACCOUNT_LIMIT:
-        raise ApiError("Too many wrong recovery codes. Please try again in an hour.", 429)
+        raise ApiError("Too many wrong codes. Try again in an hour.", 429)
 
     row = find_user_by_code(db, json_body().get("recovery_code"))
     if row is None:
         db.execute("INSERT INTO recovery_attempts (ip) VALUES (%s)", (ip,))
         db.execute("DELETE FROM recovery_attempts WHERE created_at < now() - interval '1 day'")
         left = FIND_ACCOUNT_LIMIT - tries - 1
-        raise ApiError(f"This recovery code is not valid. {left} attempt{'s' if left != 1 else ''} left.", 401)
+        raise ApiError(f"Invalid recovery code ({left} of {MAX_LOGIN_ATTEMPTS} left).", 401)
     return jsonify(first_name=row["first_name"], last_name=row["last_name"], username=row["username"])
 
 
@@ -391,7 +397,7 @@ def forgot_password():
     username = str(data.get("username", "")).strip()
     code = normalize_code(data.get("recovery_code"))
     new = str(data.get("new_password", ""))
-    wrong = "The username or recovery code is incorrect."
+    wrong = "Wrong username or recovery code."
 
     db = get_db()
     row = db.execute(
@@ -403,7 +409,7 @@ def forgot_password():
         raise ApiError(wrong, 401)
     if row["locked"]:
         raise ApiError(
-            f"Too many wrong recovery codes. Password recovery for this account is locked for {LOCKOUT_HOURS} hours.",
+            f"Recovery locked for {LOCKOUT_HOURS} hours.",
             423,
             locked_until=row["recovery_locked_until"].isoformat(),
         )
@@ -421,12 +427,12 @@ def forgot_password():
         ).fetchone()
         if result["recovery_locked_until"] is not None:
             raise ApiError(
-                f"Too many wrong recovery codes. Password recovery for this account is locked for {LOCKOUT_HOURS} hours.",
+                f"Recovery locked for {LOCKOUT_HOURS} hours.",
                 423,
                 locked_until=result["recovery_locked_until"].isoformat(),
             )
         left = MAX_LOGIN_ATTEMPTS - result["recovery_failed"]
-        raise ApiError(f"{wrong} {left} attempt{'s' if left != 1 else ''} left.", 401)
+        raise ApiError(f"Wrong username or code ({left} of {MAX_LOGIN_ATTEMPTS} left).", 401)
 
     # New password; lifts a login lockout and logs out every device. The recovery code stays valid.
     db.execute(

@@ -179,6 +179,15 @@ select:focus {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* Field the server rejected (e.g. unknown username, wrong password). */
+input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
 /* Read-only fields (e.g. the plan date): look fixed and never open a picker. */
 input[readonly] {
   color: var(--muted);
@@ -243,7 +252,6 @@ input[readonly] {
 }
 
 .btn:focus-visible,
-.tab:focus-visible,
 .plan-item:focus-visible,
 .icon-btn:focus-visible {
   outline: 2px solid var(--accent);
@@ -346,7 +354,8 @@ input[readonly] {
   display: grid;
   place-items: center;
   min-height: 100vh;
-  padding: 24px 16px;
+  min-height: 100dvh; /* mobile: exclude the browser bars */
+  padding: 16px;
   overflow: hidden;
   isolation: isolate;
   background: var(--bg);
@@ -388,8 +397,8 @@ input[readonly] {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 420px;
-  padding: 32px 28px 26px;
+  max-width: 440px;
+  padding: 26px 28px 22px;
   background: color-mix(in srgb, var(--card) 92%, transparent);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
@@ -397,65 +406,29 @@ input[readonly] {
   box-shadow: var(--shadow-lg);
 }
 
-.auth-card > .muted {
-  margin: 10px 0 22px;
+.auth-card > .brand {
+  margin-bottom: 20px;
+}
+
+/* Register has more fields: tighter spacing so it fits a laptop screen without scrolling. */
+#register-form.stack {
+  gap: 12px;
+}
+
+/* Phones: Password and Confirm password are too narrow side by side, so stack them. */
+@media (max-width: 480px) {
+  .password-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.auth-heading h1 {
+  font-size: 1.35rem;
+}
+
+.auth-heading .muted {
+  margin: 4px 0 0;
   font-size: 0.92rem;
-}
-
-.tabs {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  margin-bottom: 22px;
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-/* White pill behind the active tab; slides across when the tab changes. */
-.tab-indicator {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc(50% - 6px);
-  background: var(--card);
-  border-radius: 9px;
-  box-shadow: var(--shadow);
-  transition: transform 0.38s var(--ease);
-}
-
-.tabs[data-active="register"] .tab-indicator {
-  transform: translateX(calc(100% + 4px));
-}
-
-.tab {
-  position: relative;
-  z-index: 1;
-  padding: 8px;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--muted);
-  background: transparent;
-  border: none;
-  border-radius: 9px;
-  cursor: pointer;
-  transition: color 0.25s var(--ease);
-}
-
-.tab:hover,
-.tab.active {
-  color: var(--text);
-}
-
-/* The card height eases inside this box; the padding/negative margin keeps focus rings unclipped. */
-.auth-forms {
-  overflow: hidden;
-  padding: 4px;
-  margin: -4px;
 }
 
 .auth-switch {

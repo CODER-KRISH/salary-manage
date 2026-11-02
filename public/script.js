@@ -86,11 +86,16 @@ darkQuery.addEventListener("change", () => {
 updateThemeButtons();
 
 async function api(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    credentials: "same-origin",
-  });
+  let response;
+  try {
+    response = await fetch(path, {
+      ...options,
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      credentials: "same-origin",
+    });
+  } catch {
+    throw new Error("Can't reach the server. Try again."); // offline or server down
+  }
   const data = await response.json().catch(() => ({}));
   // 401 means "not logged in" (e.g. logged out on another device), except for the
   // login and forgot-password forms, where it means wrong credentials.
@@ -98,7 +103,7 @@ async function api(path, options = {}) {
     showAuth();
   }
   if (!response.ok) {
-    const error = new Error(data.error || "Something went wrong. Please try again.");
+    const error = new Error(data.error || "Something went wrong. Try again.");
     error.data = data;
     throw error;
   }
@@ -175,24 +180,10 @@ function showAuth() {
   $("auth-view").hidden = false;
 }
 
-const AUTH_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-
-// Soft switch between the login and register forms: the old form fades out, then the
-// new one fades in while the card height eases to fit. Web Animations leave no classes
-// behind, so nothing replays (and blinks) when the switch ends.
-function switchTab(name, { animate = true, focus = false } = {}) {
-  document.querySelectorAll(".tab").forEach((tab) => {
-    const on = tab.dataset.tab === name;
-    tab.classList.toggle("active", on);
-    tab.setAttribute("aria-selected", on);
-    tab.tabIndex = on ? 0 : -1;
-  });
-  document.querySelector(".tabs").dataset.active = name;
-
-  const box = $("auth-forms");
+// Switch between the login and register forms with the same soft cross-fade as the
+// theme switch: View Transitions where supported, a plain fade-in otherwise.
+function showAuthForm(name, { animate = true, focus = false } = {}) {
   const forms = [$("login-form"), $("register-form")];
-  // A quick second click: stop the running switch and start from what is on screen.
-  [box, ...forms].forEach((node) => node.getAnimations().forEach((anim) => anim.cancel()));
   const from = forms.find((form) => !form.hidden);
   const to = $(name + "-form");
 
@@ -206,42 +197,18 @@ function switchTab(name, { animate = true, focus = false } = {}) {
   }
 
   setError(from, "");
-  from
-    .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out", fill: "forwards" })
-    .finished.then(() => {
-      const startHeight = box.offsetHeight;
-      show();
-      from.getAnimations().forEach((anim) => anim.cancel());
-      box.animate([{ height: startHeight + "px" }, { height: box.offsetHeight + "px" }], {
-        duration: 260,
-        easing: AUTH_EASE,
-      });
-      to.animate(
-        [
-          { opacity: 0, transform: "translateY(6px)" },
-          { opacity: 1, transform: "none" },
-        ],
-        { duration: 260, easing: AUTH_EASE }
-      );
-    })
-    .catch(() => {}); // cancelled by a newer switch
+  if (document.startViewTransition) {
+    document.startViewTransition(show);
+  } else {
+    show();
+    to.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+  }
 }
 
-document.querySelectorAll(".tab").forEach((tab) =>
-  tab.addEventListener("click", () => switchTab(tab.dataset.tab, { focus: true }))
-);
+// "Create an account" / "Log in" links at the bottom of each form.
 document.querySelectorAll("[data-switch-to]").forEach((button) =>
-  button.addEventListener("click", () => switchTab(button.dataset.switchTo, { focus: true }))
+  button.addEventListener("click", () => showAuthForm(button.dataset.switchTo, { focus: true }))
 );
-
-// Arrow keys move between the two tabs (standard tablist keyboard behaviour).
-document.querySelector(".tabs").addEventListener("keydown", (event) => {
-  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-  event.preventDefault();
-  const next = event.key === "ArrowLeft" || event.key === "Home" ? "login" : "register";
-  switchTab(next);
-  $(next + "-tab").focus();
-});
 
 // Show/hide toggle on every password field; Caps Lock warning while typing.
 const EYE_SVG =
@@ -304,6 +271,7 @@ $("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
   setError(form, "");
+  form.querySelectorAll("[aria-invalid]").forEach((input) => input.removeAttribute("aria-invalid"));
   try {
     const user = await withBusy(form, () =>
       api("/api/login", {
@@ -314,16 +282,27 @@ $("login-form").addEventListener("submit", async (event) => {
     form.reset();
     startApp(user.username);
   } catch (err) {
+    // Locked: show when it opens again, kept short enough for one line, e.g. "3 Nov, 10:20 pm".
     const lockedUntil = err.data && err.data.locked_until;
-    const until = lockedUntil
-      ? ` Try again after ${new Date(lockedUntil).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`
-      : "";
-    setError(form, err.message + until);
+    const until =
+      lockedUntil &&
+      new Date(lockedUntil).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    setError(form, until ? `Account locked until ${until}.` : err.message);
+    // Highlight the wrong field ("Username not found" / "Invalid password") and put the cursor there.
+    const field = err.data && form[err.data.field];
+    if (field) {
+      field.setAttribute("aria-invalid", "true");
+      if (field === form.password) field.value = "";
+      field.focus();
+    }
     shakeCard();
   }
 });
 
-const USERNAME_RULES = "3–30 characters: letters, numbers, dot, dash or underscore.";
+// Typing again clears the red highlight on that field.
+$("login-form").addEventListener("input", (event) => event.target.removeAttribute("aria-invalid"));
+
+const USERNAME_RULES = "3–30 letters, numbers, dot, dash or _.";
 let currentUsername = "";
 
 function setHint(hint, text, state = "") {
@@ -380,14 +359,14 @@ function updatePasswordHints() {
   const score = passwordScore(password.value);
   $("strength-meter").dataset.score = score;
   const short = password.value && password.value.length < 8;
-  setHint($("strength-hint"), short ? "Too short: at least 8 characters." : STRENGTH_LABELS[score],
+  setHint($("strength-hint"), short ? "Too short (min. 8)." : STRENGTH_LABELS[score],
     short || score === 1 ? "bad" : score >= 3 ? "ok" : "");
 
   const confirmHint = $("confirm-hint");
   confirmHint.hidden = !confirm.value;
   if (confirm.value) {
     const match = confirm.value === password.value;
-    setHint(confirmHint, match ? "Passwords match." : "Passwords do not match yet.", match ? "ok" : "bad");
+    setHint(confirmHint, match ? "Passwords match." : "Doesn't match yet.", match ? "ok" : "bad");
   }
 }
 
@@ -432,7 +411,7 @@ $("logout-btn").addEventListener("click", async () => {
   setWindowFlag(false);
   plans = [];
   currentPlan = null;
-  switchTab("login");
+  showAuthForm("login");
   showAuth();
 });
 
