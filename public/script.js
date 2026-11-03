@@ -727,17 +727,11 @@ function renderPlan(plan) {
   const items = plan.items;
   const total = items.reduce((sum, item) => sum + item.amount, 0);
   const gross = grossOf(plan);
-  const left = gross - total;
 
   $("plan-title").textContent = formatINR(gross);
   $("plan-name").textContent = plan.name || "Salary plan";
   $("stat-income").textContent = formatINR(plan.salary);
   $("stat-other").textContent = formatINR(plan.other_amount || 0);
-  $("stat-total").textContent = formatINR(gross);
-  $("stat-allocated").textContent = formatINR(total);
-  $("stat-left-label").textContent = left < 0 ? "Over-allocated" : "Unallocated";
-  $("stat-left").textContent = formatINR(Math.abs(left));
-  $("stat-left").className = left === 0 ? "ok" : "warn";
 
   // Category tiles (each has its own share bar)
   const byCategory = groupBy(items, "category");
@@ -1184,7 +1178,15 @@ editor.addEventListener("submit", async (event) => {
     return;
   }
   const total = items.reduce((sum, item) => sum + item.amount, 0);
-  if (total !== gross && !confirm(`The lines add up to ${formatINR(total)}, not ${formatINR(gross)}. Save anyway?`)) {
+  // The whole credit must be split: no money left unallocated, none over-allocated.
+  if (total !== gross) {
+    const diff = gross - total;
+    setError(
+      editor,
+      diff > 0
+        ? `${formatINR(diff)} is still unallocated. The lines must add up to ${formatINR(gross)} before the plan can be saved.`
+        : `The lines are ${formatINR(-diff)} over the total credit. They must add up to exactly ${formatINR(gross)}.`
+    );
     return;
   }
 
