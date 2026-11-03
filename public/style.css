@@ -6,6 +6,7 @@
   --border: #e2e7f0;
   --field: #f8f9fc;
   --surface: #f3f6fb; /* panels inside a card (tiles, detail boxes): set apart from --card */
+  --card-alpha: 100%; /* dark mode: translucent navy glass over the blue backdrop */
   --accent: #4263eb;
   --accent-hover: #3451d1;
   --accent-soft: #edf1ff;
@@ -54,13 +55,15 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #131b2c;
-    --card: #1b2438;
+    --bg: #060c1a;
+    --card: #0d1a34;
     --text: #e6e9f2;
-    --muted: #96a0b5;
-    --border: #2b3650;
-    --field: #161f31;
-    --surface: #243050;
+    --muted: #8fa2c4;
+    --border: #1f3459;
+    --field: #0a152b;
+    --surface: #17223a;
+  --card-alpha: 84%;
+    --card-alpha: 84%;
     --outline-hover-bg: #4263eb;
     --outline-hover-fg: #fff;
     --outline-hover-border: #5c7cfa;
@@ -72,7 +75,7 @@
     --ghost-hover-bg: #3d4a6b;
     --accent: #6d8bff;
     --accent-hover: #87a0ff;
-    --accent-soft: #233158;
+    --accent-soft: #16306a;
     --danger: #ff6b6b;
     --danger-soft: rgba(255, 107, 107, 0.14);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
@@ -92,13 +95,13 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #131b2c;
-  --card: #1b2438;
+  --bg: #060c1a;
+  --card: #0d1a34;
   --text: #e6e9f2;
-  --muted: #96a0b5;
-  --border: #2b3650;
-  --field: #161f31;
-  --surface: #243050;
+  --muted: #8fa2c4;
+  --border: #1f3459;
+  --field: #0a152b;
+  --surface: #17223a;
   --outline-hover-bg: #4263eb;
   --outline-hover-fg: #fff;
   --outline-hover-border: #5c7cfa;
@@ -110,7 +113,7 @@
   --ghost-hover-bg: #3d4a6b;
   --accent: #6d8bff;
   --accent-hover: #87a0ff;
-  --accent-soft: #233158;
+  --accent-soft: #16306a;
   --danger: #ff6b6b;
   --danger-soft: rgba(255, 107, 107, 0.14);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
@@ -461,7 +464,7 @@ input[readonly] {
   background: color-mix(in srgb, var(--card) 92%, transparent);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 24px;
   box-shadow: var(--shadow-lg);
 }
 
@@ -732,7 +735,7 @@ input[readonly] {
   padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 16px;
 }
 
 .profile-details dt {
@@ -766,7 +769,7 @@ input[readonly] {
   color: var(--text);
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 24px;
   box-shadow: var(--shadow-lg);
 }
 
@@ -960,9 +963,10 @@ input[readonly] {
   position: sticky;
   top: 80px;
   padding: 18px;
-  background: var(--card);
+  background: color-mix(in srgb, var(--card) var(--card-alpha), transparent);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 22px;
   box-shadow: var(--shadow);
 }
 
@@ -1178,9 +1182,10 @@ input[readonly] {
 }
 
 .card {
-  background: var(--card);
+  background: color-mix(in srgb, var(--card) var(--card-alpha), transparent);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 22px;
   padding: 22px;
   margin-bottom: 20px;
   box-shadow: var(--shadow);
@@ -1237,11 +1242,6 @@ input[readonly] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Plan date next to the plan name: phones only (see max-width: 600px). */
-.plan-head-date {
-  display: none;
-}
-
 .eyebrow {
   margin: 0;
   font-size: 0.8rem;
@@ -1275,9 +1275,10 @@ input[readonly] {
 
 .stat {
   padding: 16px 18px;
-  background: var(--card);
+  background: color-mix(in srgb, var(--card) var(--card-alpha), transparent);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 20px;
   box-shadow: var(--shadow);
   transition: box-shadow 0.2s var(--ease);
 }
@@ -1306,27 +1307,6 @@ input[readonly] {
   color: var(--warn);
 }
 
-/* Stacked bar */
-.bar {
-  display: flex;
-  gap: 3px;
-  height: 14px;
-  border-radius: 999px;
-  overflow: hidden;
-  margin-bottom: 18px;
-}
-
-.bar span {
-  height: 100%;
-  transform-origin: left;
-  animation: grow-x 0.7s var(--ease) backwards;
-  transition: filter 0.2s var(--ease);
-}
-
-.bar span:hover {
-  filter: brightness(1.15);
-}
-
 /* Summary tiles */
 .summary {
   display: grid;
@@ -1335,31 +1315,90 @@ input[readonly] {
 }
 
 .tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
   border: 1px solid color-mix(in srgb, var(--tile-color, var(--accent)) 25%, var(--border));
-  border-left: 4px solid var(--tile-color, var(--accent));
-  border-radius: 10px;
-  padding: 10px 12px;
-  /* Nested in a .card: use the panel surface, lightly tinted with the tile's colour. */
-  background: color-mix(in srgb, var(--tile-color, var(--accent)) 10%, var(--surface));
-  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  border-radius: 14px;
+  /* Nested in a .card: the panel surface, tinted with the tile's own colour (same as its badge and bar). */
+  background: color-mix(in srgb, var(--tile-color, var(--accent)) 12%, var(--surface));
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
   animation: fade-up 0.35s var(--ease) backwards;
   animation-delay: calc(var(--i, 0) * 40ms);
 }
 
+.tile:hover {
+  border-color: color-mix(in srgb, var(--tile-color, var(--accent)) 45%, var(--border));
+}
+
+.tile-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Rounded square with the first letter, tinted in the tile's colour. */
+.tile-badge {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--tile-color, var(--accent));
+  background: color-mix(in srgb, var(--tile-color, var(--accent)) 16%, transparent);
+}
+
 .tile .name {
+  overflow: hidden;
   font-size: 0.82rem;
+  font-weight: 500;
   color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .tile .amount {
   font-size: 1.15rem;
   font-weight: 700;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 
 .tile .pct {
+  margin-left: 5px;
   font-size: 0.78rem;
-  color: var(--muted);
+  font-weight: 600;
+  color: color-mix(in srgb, var(--muted) 45%, var(--text)); /* darker than plain muted, still lighter than the amount */
+  white-space: nowrap; /* if the tile is narrow, the whole "(44.0%)" drops to the next line */
+}
+
+/* Share of the total as a thin bar along the bottom. */
+.tile-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tile-color, var(--accent)) 14%, var(--border));
+}
+
+.tile-bar span {
+  display: block;
+  width: var(--share, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tile-color, var(--accent));
+  animation: bar-grow 0.6s var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms + 0.1s);
+}
+
+@keyframes bar-grow {
+  from {
+    width: 0;
+  }
 }
 
 /* Table */
@@ -1408,6 +1447,11 @@ tfoot td {
   border-bottom: none;
 }
 
+/* Grand total: a step larger than the line amounts above it. */
+tfoot .num {
+  font-size: 1.1rem;
+}
+
 .badge {
   display: inline-block;
   padding: 2px 10px;
@@ -1418,9 +1462,27 @@ tfoot td {
 }
 
 /* ---------- Editor ---------- */
+/* Title row: [Edit plan ............ Cancel  Save] */
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
 .editor h1 {
   font-size: 1.4rem;
-  margin-bottom: 18px;
+  min-width: 0;
+}
+
+.editor-head .actions {
+  flex-shrink: 0;
+}
+
+/* Desktop: text buttons; the icons are for phones only. */
+.editor-head .actions .btn svg {
+  display: none;
 }
 
 .editor h2 {
@@ -1478,7 +1540,7 @@ tfoot td {
 .editor-total {
   margin: 18px 0 14px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--surface);
   font-weight: 600;
   font-size: 0.92rem;
@@ -1530,12 +1592,6 @@ tfoot td {
   from {
     opacity: 0;
     transform: translateY(12px) scale(0.97);
-  }
-}
-
-@keyframes grow-x {
-  from {
-    transform: scaleX(0);
   }
 }
 
@@ -1688,6 +1744,24 @@ tfoot td {
     display: none;
   }
 
+  /* Editor Cancel / Save: icon buttons in the title row, like Edit / Delete. */
+  .editor-head .actions .btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 10px;
+  }
+
+  .editor-head .actions .btn svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+
+  .editor-head .actions .btn-label {
+    display: none;
+  }
+
   /* "+ New" becomes a square plus button. */
   #new-plan-btn {
     width: 34px;
@@ -1728,7 +1802,7 @@ tfoot td {
   .plan-row .plan-item,
   .plan-row.selecting .plan-item {
     width: auto;
-    padding: 7px 14px;
+    padding: 6px 16px;
     border: 1.5px solid var(--border);
     border-radius: 999px;
   }
@@ -1744,7 +1818,6 @@ tfoot td {
   }
 
   .plan-item::before,
-  .plan-item .plan-date,
   .plan-item .plan-meta,
   .plan-item .dot,
   .trash-btn {
@@ -1758,6 +1831,21 @@ tfoot td {
 
   .plan-item.active .plan-salary {
     color: #fff;
+  }
+
+  /* Chip: amount with the plan date underneath. */
+  .plan-item {
+    align-items: center;
+    line-height: 1.2;
+  }
+
+  .plan-item .plan-date {
+    font-size: 0.68rem;
+    font-weight: 500;
+  }
+
+  .plan-item.active .plan-date {
+    color: rgba(255, 255, 255, 0.85);
   }
 
   /* In select mode the tick (red tint) shows the state, not the open plan. */
@@ -1775,6 +1863,10 @@ tfoot td {
     color: inherit;
   }
 
+  .plan-row.selecting .plan-item.active .plan-date {
+    color: var(--muted);
+  }
+
   .plan-salary {
     font-size: 0.92rem;
   }
@@ -1786,10 +1878,6 @@ tfoot td {
 
   .plan-head h1 {
     font-size: 1.6rem;
-  }
-
-  .plan-head-date {
-    display: inline;
   }
 
   .stats {

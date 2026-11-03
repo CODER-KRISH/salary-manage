@@ -142,7 +142,7 @@
         <div id="plan-view" hidden>
           <div class="plan-head">
             <div>
-              <p class="eyebrow"><span id="plan-name"></span><span id="plan-head-date" class="plan-head-date"></span></p>
+              <p class="eyebrow"><span id="plan-name"></span></p>
               <h1 id="plan-title"></h1>
             </div>
             <div class="actions">
@@ -167,7 +167,6 @@
 
           <div class="card">
             <h2>Contributions</h2>
-            <div class="bar" id="category-bar"></div>
             <div class="summary" id="category-summary"></div>
           </div>
 
@@ -239,7 +238,19 @@
 
         <!-- Plan editor -->
         <form id="editor" class="card editor" autocomplete="off" hidden>
-          <h1 id="editor-title">New plan</h1>
+          <div class="editor-head">
+            <h1 id="editor-title">New plan</h1>
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" id="cancel-btn" title="Cancel" aria-label="Cancel">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                <span class="btn-label">Cancel</span>
+              </button>
+              <button type="submit" class="btn btn-primary" title="Save" aria-label="Save">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span class="btn-label">Save</span>
+              </button>
+            </div>
+          </div>
           <div class="editor-meta">
             <label class="editor-meta-full">
               <span>Plan Name <span class="optional">(optional)</span></span>
@@ -266,10 +277,6 @@
 
           <div class="editor-total" id="editor-total"></div>
           <p class="form-error" hidden></p>
-          <div class="actions">
-            <button type="button" class="btn btn-ghost" id="cancel-btn">Cancel</button>
-            <button type="submit" class="btn btn-primary">Save plan</button>
-          </div>
         </form>
       </section>
     </main>
