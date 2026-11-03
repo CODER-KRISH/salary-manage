@@ -662,16 +662,65 @@ async function openPlan(id) {
 function renderTiles(container, totals, total, labelFor, colorFor) {
   container.replaceChildren();
   Object.entries(totals).forEach(([key, amount], index) => {
+    const label = labelFor(key);
+    const share = total ? (amount / total) * 100 : 0;
     container.append(
       el(
         "div",
         { className: "tile", "--tile-color": colorFor(key), "--i": index },
-        el("div", { className: "name", textContent: labelFor(key) }),
-        el("div", { className: "amount", textContent: formatINR(amount) }),
-        el("div", { className: "pct", textContent: total ? ((amount / total) * 100).toFixed(1) + "%" : "0%" })
+        el(
+          "div",
+          { className: "tile-head" },
+          el("span", { className: "tile-badge", textContent: label.trim().charAt(0).toUpperCase(), ariaHidden: "true" }),
+          el("span", { className: "name", textContent: label, title: label })
+        ),
+        // Amount with its share alongside in small muted text: "₹8,000 (44.0%)".
+        el(
+          "div",
+          { className: "amount" },
+          formatINR(amount),
+          el("span", { className: "pct", textContent: `(${share.toFixed(1)}%)` })
+        ),
+        // Thin bar showing the share of the total at a glance.
+        el("div", { className: "tile-bar", ariaHidden: "true" }, el("span", { "--share": share.toFixed(1) + "%" }))
       )
     );
   });
+}
+
+// Known banks get their brand colour (brightened a little where the real one is
+// too dark to read on the dark theme). Matched on the name the user typed, so
+// "HDFC", "HDFC Bank" and "hdfc salary a/c" all hit. First match wins, so the
+// longer names come before the shorter ones they contain.
+const BANK_BRANDS = [
+  [/\bhdfc\b/, "#2563c9"], // HDFC: blue
+  [/\b(sbi|state bank)\b/, "#1fa8e0"], // SBI: light blue
+  [/\bkotak\b/, "#e5323b"], // Kotak: red
+  [/\bicici\b/, "#f37021"], // ICICI: orange
+  [/\baxis\b/, "#b8285f"], // Axis: burgundy
+  [/\b(pnb|punjab national)\b/, "#c4243f"], // PNB: maroon
+  [/\b(bob|bank of baroda|baroda)\b/, "#f15a22"], // Bank of Baroda: orange
+  [/\bcanara\b/, "#1a8fd0"], // Canara: blue
+  [/\byes\s*bank\b/, "#1e5bb8"], // Yes Bank: blue
+  [/\bidfc\b/, "#b52b35"], // IDFC First: maroon
+  [/\bindusind\b/, "#a12a52"], // IndusInd: wine
+  [/\bunion bank\b/, "#e21f26"], // Union Bank: red
+  [/\b(boi|bank of india)\b/, "#f58220"], // Bank of India: orange
+  [/\bfederal\b/, "#2b5fc4"], // Federal Bank: blue
+  [/\bpaytm\b/, "#00a8e8"], // Paytm Payments Bank: sky blue
+  [/\bcash\b/, "#12b886"], // Cash: money green
+];
+
+// Any other bank: pick from this palette by hashing the name, so it keeps the
+// same colour across plans.
+const BANK_COLORS = ["#4c6ef5", "#12b886", "#f59f00", "#e64980", "#7950f2", "#15aabf", "#fd7e14", "#82c91e"];
+function bankColor(name) {
+  const key = name.toLowerCase();
+  const brand = BANK_BRANDS.find(([pattern]) => pattern.test(key));
+  if (brand) return brand[1];
+  let hash = 0;
+  for (const ch of key) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  return BANK_COLORS[hash % BANK_COLORS.length];
 }
 
 function renderPlan(plan) {
@@ -682,8 +731,6 @@ function renderPlan(plan) {
 
   $("plan-title").textContent = formatINR(gross);
   $("plan-name").textContent = plan.name || "Salary plan";
-  // Shown only on phones, where the plan list is reduced to salary chips without dates.
-  $("plan-head-date").textContent = plan.plan_date ? " · " + plan.plan_date.split("-").reverse().join("-") : "";
   $("stat-income").textContent = formatINR(plan.salary);
   $("stat-other").textContent = formatINR(plan.other_amount || 0);
   $("stat-total").textContent = formatINR(gross);
@@ -692,18 +739,8 @@ function renderPlan(plan) {
   $("stat-left").textContent = formatINR(Math.abs(left));
   $("stat-left").className = left === 0 ? "ok" : "warn";
 
-  // Category bar + tiles
+  // Category tiles (each has its own share bar)
   const byCategory = groupBy(items, "category");
-  const bar = $("category-bar");
-  bar.replaceChildren();
-  Object.entries(byCategory).forEach(([key, amount]) => {
-    bar.append(
-      el("span", {
-        style: { width: (total ? (amount / total) * 100 : 0) + "%", background: CATEGORIES[key].color },
-        title: `${CATEGORIES[key].label}: ${formatINR(amount)}`,
-      })
-    );
-  });
   renderTiles($("category-summary"), byCategory, total, (k) => CATEGORIES[k].label, (k) => CATEGORIES[k].color);
 
   // Detailed table
@@ -726,7 +763,7 @@ function renderPlan(plan) {
 
   // Per-bank tiles
   const byBank = groupBy(items.map((i) => ({ ...i, bank: i.bank || "Unspecified" })), "bank");
-  renderTiles($("bank-summary"), byBank, total, (k) => k, () => "var(--accent)");
+  renderTiles($("bank-summary"), byBank, total, (k) => k, bankColor);
 }
 
 $("edit-btn").addEventListener("click", () => openEditor(currentPlan));
