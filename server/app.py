@@ -557,6 +557,14 @@ def validate_plan(data):
         if amount < 0:
             raise ApiError(f"Line {i}: amount cannot be negative.")
         clean.append((purpose, category, bank, amount))
+
+    # The whole credit (salary + other amount) must be split exactly.
+    gross = salary + other
+    allocated = sum(item[3] for item in clean)
+    if allocated < gross:
+        raise ApiError(f"₹{gross - allocated:,} is still unallocated. The lines must add up to ₹{gross:,}.")
+    if allocated > gross:
+        raise ApiError(f"The lines are ₹{allocated - gross:,} over the total credit of ₹{gross:,}.")
     return {"salary": salary, "other_amount": other, "plan_date": plan_date, "name": name, "items": clean}
 
 
