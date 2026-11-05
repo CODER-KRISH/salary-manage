@@ -664,25 +664,21 @@ function renderTiles(container, totals, total, labelFor, colorFor) {
   Object.entries(totals).forEach(([key, amount], index) => {
     const label = labelFor(key);
     const share = total ? (amount / total) * 100 : 0;
+    // The tile itself is the progress bar: its background fills to the share of the total.
     container.append(
       el(
         "div",
-        { className: "tile", "--tile-color": colorFor(key), "--i": index },
-        el(
-          "div",
-          { className: "tile-head" },
-          el("span", { className: "tile-badge", textContent: label.trim().charAt(0).toUpperCase(), ariaHidden: "true" }),
-          el("span", { className: "name", textContent: label, title: label })
-        ),
-        // Amount with its share alongside in small muted text: "₹8,000 (44.0%)".
-        el(
-          "div",
-          { className: "amount" },
-          formatINR(amount),
-          el("span", { className: "pct", textContent: `(${share.toFixed(1)}%)` })
-        ),
-        // Thin bar showing the share of the total at a glance.
-        el("div", { className: "tile-bar", ariaHidden: "true" }, el("span", { "--share": share.toFixed(1) + "%" }))
+        {
+          className: "tile",
+          "--tile-color": colorFor(key),
+          "--share": share.toFixed(1) + "%",
+          "--i": index,
+          title: `${label}: ${formatINR(amount)} (${share.toFixed(1)}%)`,
+        },
+        el("span", { className: "tile-badge", textContent: label.trim().charAt(0).toUpperCase(), ariaHidden: "true" }),
+        el("span", { className: "name", textContent: label }),
+        el("span", { className: "amount", textContent: formatINR(amount) }),
+        el("span", { className: "pct", textContent: share.toFixed(1) + "%" })
       )
     );
   });
@@ -732,6 +728,8 @@ function renderPlan(plan) {
   $("plan-name").textContent = plan.name || "Salary plan";
   $("stat-income").textContent = formatINR(plan.salary);
   $("stat-other").textContent = formatINR(plan.other_amount || 0);
+  // Salary only: the total already says it all, so no chips. With an other amount: show both.
+  $("income-chips").hidden = !plan.other_amount;
 
   // Category tiles (each has its own share bar)
   const byCategory = groupBy(items, "category");

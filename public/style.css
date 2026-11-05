@@ -961,7 +961,11 @@ input[readonly] {
 .sidebar {
   align-self: start;
   position: sticky;
-  top: 80px;
+  top: 91px; /* top bar (67px) + layout padding (24px): exactly where it starts, so it never shifts */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 91px - 24px);
+  max-height: calc(100dvh - 91px - 24px);
   padding: 18px;
   background: color-mix(in srgb, var(--card) var(--card-alpha), transparent);
   backdrop-filter: blur(14px);
@@ -971,6 +975,7 @@ input[readonly] {
 }
 
 .sidebar-head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1077,8 +1082,11 @@ input[readonly] {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin: 0;
-  padding: 0;
+  min-height: 0;
+  margin: 0 -6px; /* room for focus outlines inside the scroll area */
+  padding: 2px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 
@@ -1176,6 +1184,22 @@ input[readonly] {
   margin: 0 0 10px;
 }
 
+/* Scroll areas (plans list, centre and right columns, content panel) still scroll
+   with the wheel, touch and keyboard, but show no scrollbar. */
+.plan-list,
+.plan-scroll,
+.plan-side,
+.content {
+  scrollbar-width: none;
+}
+
+.plan-list::-webkit-scrollbar,
+.plan-scroll::-webkit-scrollbar,
+.plan-side::-webkit-scrollbar,
+.content::-webkit-scrollbar {
+  display: none;
+}
+
 /* ---------- Content ---------- */
 .content {
   min-width: 0;
@@ -1228,13 +1252,130 @@ input[readonly] {
   animation: toast-out 0.25s var(--ease) forwards;
 }
 
+/* Plan view: head and income across the top, then
+   [ Breakdown ][ Contributions / By bank ] on wide screens, one column otherwise. */
+#plan-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "head" "contrib" "breakdown" "bank";
+  gap: 20px;
+  align-items: start;
+}
+
+#plan-view .plan-head { grid-area: head; }
+.card-breakdown { grid-area: breakdown; }
+.card-contrib { grid-area: contrib; }
+.card-bank { grid-area: bank; }
+
+/* Narrow: the column wrappers dissolve so their cards join the single column. */
+.plan-main,
+.plan-scroll,
+.plan-side {
+  display: contents;
+}
+
+#plan-view .card,
+#plan-view .plan-head {
+  margin: 0;
+}
+
+/* Wide screens: a fixed-height dashboard. The page itself doesn't scroll:
+   plans list (own scroll) | centre: fixed title bar + main scroll | contributions + banks (own scroll). */
+@media (min-width: 1200px) {
+  #app-view {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .topbar {
+    flex-shrink: 0;
+  }
+
+  .layout {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    padding-bottom: 0;
+  }
+
+  /* Editor / profile / welcome scroll inside the content area. */
+  .content {
+    min-height: 0;
+    margin: 0 -8px;
+    padding: 0 8px 24px;
+    overflow-y: auto;
+  }
+
+  .content:has(> #plan-view:not([hidden])) {
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+
+  #plan-view {
+    height: 100%;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-areas: "main side";
+    align-items: stretch;
+  }
+
+  /* Centre: the title bar (name, total, Edit / Delete) stays put; only what's below it scrolls. */
+  .plan-main {
+    grid-area: main;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .plan-main > .plan-head {
+    flex-shrink: 0;
+  }
+
+  .plan-scroll,
+  .plan-side {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 -8px;
+    padding: 2px 8px 24px; /* room for card shadows inside the scroll area */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .plan-scroll {
+    flex: 1;
+  }
+
+  .plan-side {
+    grid-area: side;
+  }
+}
+
 .plan-head {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 4px;
   margin-bottom: 18px;
+}
+
+/* Plan name: plain small label; a long name is cut short with "…". */
+.plan-head .eyebrow {
+  display: flex;
+  min-width: 0;
+}
+
+.plan-head .eyebrow span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .plan-head h1 {
@@ -1257,36 +1398,60 @@ input[readonly] {
   justify-content: flex-end;
 }
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Total with the income chips right after it; chips wrap below when there's no room. */
+.plan-title-row {
+  display: flex;
+  align-items: center; /* buttons centred on the total block, with or without the chips */
+  justify-content: space-between;
   gap: 14px;
-  margin-bottom: 20px;
 }
 
-.stat {
-  padding: 16px 18px;
+/* Total, with the income chips in a row underneath it. */
+.plan-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Edit / Delete pushed to the right end of the same row. */
+.plan-title-row .actions {
+  margin-left: auto;
+}
+
+.plan-total h1 {
+  line-height: 1.15;
+}
+
+/* Salary and Other side by side, under the total. */
+.income-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Rounded pill, same look as the plan chips on phones. */
+.income-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 11px;
+  font-size: 0.78rem;
+  white-space: nowrap;
   background: color-mix(in srgb, var(--card) var(--card-alpha), transparent);
   backdrop-filter: blur(14px);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  box-shadow: var(--shadow);
-  transition: box-shadow 0.2s var(--ease);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
 }
 
-.stat:hover,
-.tile:hover {
-  box-shadow: var(--shadow-lg);
-}
-
-.stat span {
-  display: block;
-  font-size: 0.8rem;
+.income-chip span {
   color: var(--muted);
+  font-weight: 500;
 }
 
-.stat strong {
-  font-size: 1.3rem;
+.income-chip strong {
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1298,92 +1463,90 @@ input[readonly] {
   color: var(--warn);
 }
 
-/* Summary tiles */
+/* Summary tiles: two per row; each tile is itself the progress bar (background filled to the share).
+   [badge] Type
+   ₹3,000      17.9% */
 .summary {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .tile {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px 14px;
-  border: 1px solid color-mix(in srgb, var(--tile-color, var(--accent)) 25%, var(--border));
-  border-radius: 14px;
-  /* Nested in a .card: the panel surface, tinted with the tile's own colour (same as its badge and bar). */
-  background: color-mix(in srgb, var(--tile-color, var(--accent)) 12%, var(--surface));
-  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "badge name name" "amount amount pct";
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--tile-color, var(--accent)) 30%, var(--border));
+  border-radius: 12px;
+  background: var(--surface);
+  transition: box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
   animation: fade-up 0.35s var(--ease) backwards;
   animation-delay: calc(var(--i, 0) * 40ms);
 }
 
+/* The fill: grows from the left to the tile's share. */
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: var(--share, 0%);
+  background: color-mix(in srgb, var(--tile-color, var(--accent)) 34%, var(--surface));
+  animation: bar-grow 0.7s var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms + 0.1s);
+}
+
 .tile:hover {
-  border-color: color-mix(in srgb, var(--tile-color, var(--accent)) 45%, var(--border));
+  box-shadow: var(--shadow-lg);
+  border-color: color-mix(in srgb, var(--tile-color, var(--accent)) 55%, var(--border));
 }
 
-.tile-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-/* Rounded square with the first letter, tinted in the tile's colour. */
 .tile-badge {
+  grid-area: badge;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 8px;
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--tile-color, var(--accent));
-  background: color-mix(in srgb, var(--tile-color, var(--accent)) 16%, transparent);
+  color: #fff;
+  background: var(--tile-color, var(--accent));
 }
 
 .tile .name {
+  grid-area: name;
+  min-width: 0;
   overflow: hidden;
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .tile .amount {
-  font-size: 1.15rem;
+  grid-area: amount;
+  font-size: 1.02rem;
   font-weight: 700;
-  line-height: 1.2;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .tile .pct {
-  margin-left: 5px;
-  font-size: 0.78rem;
+  grid-area: pct;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: color-mix(in srgb, var(--muted) 45%, var(--text)); /* darker than plain muted, still lighter than the amount */
-  white-space: nowrap; /* if the tile is narrow, the whole "(44.0%)" drops to the next line */
-}
-
-/* Share of the total as a thin bar along the bottom. */
-.tile-bar {
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--tile-color, var(--accent)) 14%, var(--border));
-}
-
-.tile-bar span {
-  display: block;
-  width: var(--share, 0%);
-  height: 100%;
-  border-radius: inherit;
-  background: var(--tile-color, var(--accent));
-  animation: bar-grow 0.6s var(--ease) backwards;
-  animation-delay: calc(var(--i, 0) * 40ms + 0.1s);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--muted) 45%, var(--text));
 }
 
 @keyframes bar-grow {
@@ -1624,6 +1787,11 @@ tfoot .num {
 
   .sidebar {
     position: static;
+    max-height: none;
+  }
+
+  .plan-list {
+    overflow: visible;
   }
 
   .topbar {
@@ -1632,7 +1800,6 @@ tfoot .num {
 }
 
 @media (max-width: 600px) {
-  .stats,
   .editor-meta {
     grid-template-columns: 1fr;
   }
@@ -1697,19 +1864,17 @@ tfoot .num {
     border-radius: 10px;
   }
 
-  /* Edit / Delete become small icon buttons on the same row as the plan name. */
-  .plan-head {
-    flex-wrap: nowrap;
-    align-items: center;
+  /* Edit / Delete become small icon buttons, still on the total's centre line. */
+  .plan-title-row {
+    gap: 10px;
   }
 
-  .plan-head > div:first-child {
-    min-width: 0;
+  .income-chips {
+    gap: 4px;
   }
 
   .plan-head .actions {
     flex-shrink: 0;
-    align-self: flex-start;
   }
 
   .plan-head .actions .btn {
@@ -1864,18 +2029,15 @@ tfoot .num {
     font-size: 1.6rem;
   }
 
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 14px;
+  .income-chips {
+    gap: 3px;
   }
 
-  .stat {
-    padding: 10px 12px;
-  }
-
-  .stat strong {
-    font-size: 1.1rem;
+  .income-chip {
+    gap: 6px;
+    padding: 1px 9px;
+    font-size: 0.7rem;
+    border-width: 1px;
   }
 
   .card {
@@ -1883,9 +2045,39 @@ tfoot .num {
     margin-bottom: 14px;
   }
 
+  #plan-view {
+    gap: 14px;
+  }
+
   .summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 6px;
+  }
+
+  /* Phone tiles: no letter badge, and a shorter card.
+     Fixed Savings
+     ₹3,000      17.9% */
+  .tile-badge {
+    display: none;
+  }
+
+  .tile {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name name" "amount pct";
+    row-gap: 2px;
+    padding: 7px 10px;
+    border-radius: 10px;
+  }
+
+  .tile .name {
+    font-size: 0.8rem;
+  }
+
+  .tile .amount {
+    font-size: 0.95rem;
+  }
+
+  .tile .pct {
+    font-size: 0.75rem;
   }
 
   /* Breakdown: each row becomes two lines, no sideways scrolling.
