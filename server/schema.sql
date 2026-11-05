@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS recovery_attempts (
 );
 CREATE INDEX IF NOT EXISTS recovery_attempts_ip_idx ON recovery_attempts (ip, created_at);
 
+-- Profile photo: a small square image as a data URL (resized in the browser, checked on save).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT;
+
 -- Usernames are unique regardless of case ("Krish" and "krish" clash).
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username));
 

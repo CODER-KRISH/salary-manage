@@ -36,6 +36,8 @@ function updateThemeButtons({ spin = false } = {}) {
   const dark = currentTheme() === "dark";
   document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
     button.innerHTML = dark ? SUN_SVG : MOON_SVG;
+    // Buttons with data-label (the phone drawer) also say what they switch to.
+    if ("label" in button.dataset) button.insertAdjacentHTML("beforeend", `<span>${dark ? "Light mode" : "Dark mode"}</span>`);
     button.title = dark ? "Switch to light mode" : "Switch to dark mode";
     button.setAttribute("aria-label", button.title);
     if (spin && !reduceMotion.matches) {
@@ -406,14 +408,20 @@ registerForm.addEventListener("submit", async (event) => {
   }
 });
 
-$("logout-btn").addEventListener("click", async () => {
+async function logOut() {
+  closeDrawer();
+  closePopMenu();
+  currentAvatar = null;
   await api("/api/logout", { method: "POST" }).catch(() => {});
   setWindowFlag(false);
   plans = [];
   currentPlan = null;
   showAuthForm("login");
   showAuth();
-});
+}
+
+$("logout-btn").addEventListener("click", logOut);
+$("drawer-logout-btn").addEventListener("click", logOut);
 
 // ---------- Log out when the window is closed ----------
 // sessionStorage lives exactly as long as the browser window/tab (it survives a refresh).
@@ -484,7 +492,18 @@ async function windowWasClosed() {
 function setUsername(username) {
   currentUsername = username;
   $("user-name").textContent = username;
-  $("user-avatar").textContent = $("profile-avatar").textContent = username.charAt(0).toUpperCase();
+  setAvatar(currentAvatar);
+}
+
+// Profile photo (top bar + profile card), or the username's first letter when there is none.
+let currentAvatar = null;
+function setAvatar(url) {
+  currentAvatar = url || null;
+  [$("user-avatar"), $("profile-avatar")].forEach((node) => {
+    node.style.backgroundImage = currentAvatar ? `url("${currentAvatar}")` : "";
+    node.classList.toggle("has-photo", Boolean(currentAvatar));
+    node.textContent = currentAvatar ? "" : currentUsername.charAt(0).toUpperCase();
+  });
 }
 
 async function startApp(username) {
@@ -494,6 +513,8 @@ async function startApp(username) {
   $("auth-view").hidden = true;
   $("app-view").hidden = false;
   showPanel("welcome");
+  // Profile in the background: the photo for the top bar, and the details the dialogs use.
+  api("/api/profile").then(renderProfile).catch(() => {});
   await loadPlans();
 }
 
@@ -537,6 +558,18 @@ function renderPlanList() {
       onclick: () => deletePlans([plan.id]),
     });
     trash.innerHTML = TRASH_SVG;
+    // Phones: three-dot button with Edit / Delete instead of the bin.
+    const more = el("button", { type: "button", className: "row-more", title: "Plan options" });
+    more.innerHTML = DOTS_SVG;
+    more.setAttribute("aria-label", `Options for plan ${label}`);
+    more.setAttribute("aria-haspopup", "menu");
+    more.setAttribute("aria-expanded", "false");
+    more.addEventListener("click", () =>
+      openPopMenu(more, [
+        { label: "Edit", icon: EDIT_SVG, action: () => editPlan(plan.id) },
+        { label: "Delete", icon: TRASH_SVG, danger: true, action: () => deletePlans([plan.id]) },
+      ])
+    );
     const item = el(
       "li",
       { className: "plan-row" + (selecting ? " selecting" : "") + (checked ? " checked" : "") },
@@ -572,12 +605,227 @@ function renderPlanList() {
           title: balanced ? "Fully allocated" : "Allocation does not match total credit",
         })
       ),
-      trash
+      trash,
+      more
     );
     list.append(item);
   });
   updateSidebarHead();
 }
+
+// ---------- Three-dot pop-up menus ----------
+// One shared menu, placed next to the button that opened it (flips above when there is no room).
+const DOTS_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+const EDIT_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const USER_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+const PLUS_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const LOGOUT_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>';
+const AT_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>';
+const LOCK_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const UPLOAD_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>';
+
+const popMenu = el("div", { className: "pop-menu", hidden: true });
+popMenu.setAttribute("role", "menu");
+document.body.append(popMenu);
+let popAnchor = null;
+
+function openPopMenu(anchor, items) {
+  if (popAnchor === anchor) return closePopMenu(true); // second tap on the same button closes it
+  closePopMenu();
+  popMenu.replaceChildren(
+    ...items.map((item) => {
+      const button = el("button", { type: "button", className: "pop-item" + (item.danger ? " danger" : "") });
+      button.setAttribute("role", "menuitem");
+      button.innerHTML = item.icon || "";
+      button.append(el("span", { textContent: item.label }));
+      button.addEventListener("click", () => {
+        closePopMenu();
+        item.action();
+      });
+      return button;
+    })
+  );
+  popMenu.hidden = false;
+  popAnchor = anchor;
+  anchor.setAttribute("aria-expanded", "true");
+  const box = anchor.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = popMenu;
+  const top = box.bottom + 6 + height > innerHeight - 8 ? box.top - height - 6 : box.bottom + 6;
+  const left = Math.min(Math.max(8, box.right - width), innerWidth - width - 8);
+  popMenu.style.top = Math.max(8, top) + "px";
+  popMenu.style.left = left + "px";
+  popMenu.querySelector("button").focus({ preventScroll: true });
+}
+
+function closePopMenu(returnFocus = false) {
+  if (!popAnchor) return;
+  const anchor = popAnchor;
+  popAnchor = null;
+  popMenu.hidden = true;
+  anchor.setAttribute("aria-expanded", "false");
+  if (returnFocus) anchor.focus({ preventScroll: true });
+}
+
+// Tap outside, scroll or resize closes it; Esc closes it and returns to its button.
+document.addEventListener("pointerdown", (event) => {
+  if (popAnchor && !popMenu.contains(event.target) && !popAnchor.contains(event.target)) closePopMenu();
+});
+window.addEventListener("scroll", () => closePopMenu(), true);
+// Only a real width change (rotation, window resize): phones also fire "resize" when the
+// address bar slides in or out, which must not close a menu the user just opened.
+let popWidth = innerWidth;
+window.addEventListener("resize", () => {
+  if (innerWidth !== popWidth) closePopMenu();
+  popWidth = innerWidth;
+});
+document.addEventListener(
+  "keydown",
+  (event) => {
+    if (!popAnchor) return;
+    const items = [...popMenu.querySelectorAll(".pop-item")];
+    const index = items.indexOf(document.activeElement);
+    if (event.key === "Escape") {
+      event.stopPropagation(); // don't also close the drawer
+      closePopMenu(true);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      items[(index + step + items.length) % items.length].focus();
+    } else if (event.key === "Tab") {
+      closePopMenu();
+    }
+  },
+  true
+);
+
+// Edit straight from a plan card's menu.
+async function editPlan(id) {
+  closeDrawer();
+  try {
+    currentPlan = await api(`/api/plans/${id}`);
+  } catch (err) {
+    toast(err.message);
+    return;
+  }
+  renderPlan(currentPlan);
+  renderPlanList();
+  openEditor(currentPlan);
+}
+
+// Phone top bar: three-dot menu in place of the avatar.
+$("more-btn").addEventListener("click", () =>
+  openPopMenu($("more-btn"), [
+    { label: "Profile", icon: USER_SVG, action: openProfile },
+    { label: "Create plan", icon: PLUS_SVG, action: () => openEditor(null) },
+    { label: "Edit name", icon: EDIT_SVG, action: () => $("open-name-btn").click() },
+    { label: "Change username", icon: AT_SVG, action: () => $("open-username-btn").click() },
+    { label: "Change password", icon: LOCK_SVG, action: () => $("open-password-btn").click() },
+    { label: "Log out", icon: LOGOUT_SVG, danger: true, action: logOut },
+  ])
+);
+
+// ---------- Profile photo ----------
+// The photo is cropped to a centred square and shrunk to 256 px JPEG in the browser,
+// so the upload stays small (the server accepts at most 40 KB).
+async function photoToDataURL(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const canvas = el("canvas", { width: 256, height: 256 });
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // transparent PNGs: white instead of black
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+    let quality = 0.85;
+    let data = canvas.toDataURL("image/jpeg", quality);
+    while (data.length > 50000 && quality > 0.4) {
+      quality -= 0.15;
+      data = canvas.toDataURL("image/jpeg", quality);
+    }
+    return data;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+$("avatar-input").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  event.target.value = ""; // picking the same file again still fires "change"
+  if (!file) return;
+  if (!file.type.startsWith("image/")) return toast("Please choose an image.");
+  try {
+    const image = await photoToDataURL(file);
+    const result = await api("/api/avatar", { method: "POST", body: JSON.stringify({ image }) });
+    setAvatar(result.avatar);
+    toast("Profile photo updated.");
+  } catch (err) {
+    toast(err.message || "That image could not be used.");
+  }
+});
+
+$("avatar-edit-btn").addEventListener("click", () => {
+  const items = [{ label: currentAvatar ? "Change photo" : "Upload photo", icon: UPLOAD_SVG, action: () => $("avatar-input").click() }];
+  if (currentAvatar) {
+    items.push({
+      label: "Remove photo",
+      icon: TRASH_SVG,
+      danger: true,
+      action: async () => {
+        try {
+          await api("/api/avatar", { method: "DELETE" });
+          setAvatar(null);
+          toast("Profile photo removed.");
+        } catch (err) {
+          toast(err.message);
+        }
+      },
+    });
+  }
+  openPopMenu($("avatar-edit-btn"), items);
+});
+
+// ---------- Phone: My plans drawer ----------
+// On phones the plans list is a slide-in drawer opened by the hamburger in the top bar.
+const phoneQuery = window.matchMedia("(max-width: 600px)");
+
+function openDrawer() {
+  document.body.classList.add("drawer-open");
+  $("drawer-backdrop").hidden = false;
+  $("menu-btn").setAttribute("aria-expanded", "true");
+  const target = document.querySelector("#plan-list .plan-item.active") || document.querySelector("#plan-list .plan-item");
+  (target || $("drawer-close")).focus({ preventScroll: true });
+}
+
+function closeDrawer() {
+  if (!document.body.classList.contains("drawer-open")) return;
+  document.body.classList.remove("drawer-open");
+  $("drawer-backdrop").hidden = true;
+  $("menu-btn").setAttribute("aria-expanded", "false");
+  if (phoneQuery.matches) $("menu-btn").focus({ preventScroll: true });
+}
+
+$("menu-btn").addEventListener("click", openDrawer);
+$("drawer-close").addEventListener("click", closeDrawer);
+$("drawer-backdrop").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.body.classList.contains("drawer-open") && !selecting && !popAnchor) closeDrawer();
+});
+// Rotated to a wider screen: the drawer becomes the normal sidebar again.
+phoneQuery.addEventListener("change", () => {
+  document.body.classList.remove("drawer-open");
+  $("drawer-backdrop").hidden = true;
+  $("menu-btn").setAttribute("aria-expanded", "false");
+});
 
 // ---------- Selecting and deleting plans ----------
 
@@ -648,6 +896,7 @@ $("import-btn").addEventListener("click", async () => {
 // ---------- Plan view ----------
 
 async function openPlan(id) {
+  closeDrawer();
   try {
     currentPlan = await api(`/api/plans/${id}`);
   } catch (err) {
@@ -726,6 +975,10 @@ function renderPlan(plan) {
 
   $("plan-title").textContent = formatINR(gross);
   $("plan-name").textContent = plan.name || "Salary plan";
+  // Plan date = the day the plan was created (set automatically), shown as dd-mm-yyyy.
+  $("plan-created").textContent = plan.plan_date ? plan.plan_date.split("-").reverse().join("-") : "";
+  $("plan-created").dateTime = plan.plan_date || "";
+  $("plan-created-wrap").hidden = !plan.plan_date;
   $("stat-income").textContent = formatINR(plan.salary);
   $("stat-other").textContent = formatINR(plan.other_amount || 0);
   // Salary only: the total already says it all, so no chips. With an other amount: show both.
@@ -770,6 +1023,7 @@ const newCodeDialog = $("new-code-dialog");
 const forgotDialog = $("forgot-dialog");
 const usernameDialog = $("username-dialog");
 const passwordDialog = $("password-dialog");
+const revealDialog = $("reveal-dialog");
 const usernameForm = $("username-form");
 const passwordForm = $("password-form");
 const newUsernameHint = $("new-username-hint");
@@ -791,14 +1045,15 @@ async function loadProfile() {
 function renderProfile(user) {
   const fullName = [user.first_name, user.last_name].filter(Boolean).join(" ");
   setUsername(user.username);
-  $("profile-greeting").textContent = `Hello, ${fullName || user.username} 👋`;
+  $("profile-fullname").textContent = fullName || user.username;
+  $("add-name-btn").hidden = Boolean(fullName);
   $("profile-handle").textContent = "@" + user.username;
   $("pd-first").textContent = user.first_name || "Not set";
   $("pd-last").textContent = user.last_name || "Not set";
   $("pd-created").textContent = new Date(user.created_at).toLocaleDateString("en-IN", { dateStyle: "long" });
-  $("pd-plans").textContent = user.plan_count;
-  $("pd-recovery").textContent = user.has_recovery_code ? "✓ Saved" : "Not created";
+  hideRecoveryCode(user.has_recovery_code);
   $("recovery-notice").hidden = user.has_recovery_code;
+  setAvatar(user.avatar);
   profileUser = user;
 }
 
@@ -855,9 +1110,65 @@ $("forgot-btn").addEventListener("click", () =>
     $("forgot-submit").textContent = "Find my account";
   })
 );
-$("open-password-btn").addEventListener("click", () => openDialog(passwordDialog));
+// Change password: step 1 verifies the recovery code, step 2 (new password) unlocks after that.
+let passwordCodeVerified = false;
 
-[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog].forEach((dialog) => {
+$("open-password-btn").addEventListener("click", () =>
+  openDialog(passwordDialog, (form) => {
+    const hasCode = !profileUser || profileUser.has_recovery_code;
+    passwordCodeVerified = false;
+    form.code.readOnly = false;
+    $("pw-no-code").hidden = hasCode;
+    $("pw-step1").hidden = !hasCode;
+    $("pw-step2").hidden = !hasCode;
+    $("pw-step2").disabled = true;
+    $("pw-verify-btn").hidden = false;
+    $("pw-verified-hint").hidden = true;
+    $("pw-submit-btn").hidden = !hasCode;
+    $("pw-submit-btn").disabled = true;
+  })
+);
+
+$("pw-create-code-btn").addEventListener("click", () => {
+  passwordDialog.close();
+  openRecoveryDialog();
+});
+
+async function verifyPasswordCode() {
+  const form = passwordForm;
+  const button = $("pw-verify-btn");
+  setError(form, "");
+  if (!form.code.value.trim()) {
+    setError(form, "Enter your recovery code.");
+    form.code.focus();
+    return;
+  }
+  button.disabled = true;
+  button.classList.add("busy");
+  try {
+    await api("/api/verify-recovery-code", {
+      method: "POST",
+      body: JSON.stringify({ recovery_code: form.code.value }),
+    });
+    passwordCodeVerified = true;
+    form.code.readOnly = true;
+    button.hidden = true;
+    $("pw-verified-hint").hidden = false;
+    $("pw-step2").disabled = false;
+    $("pw-submit-btn").disabled = false;
+    form.password.focus();
+  } catch (err) {
+    setError(form, err.message);
+    form.code.select();
+  } finally {
+    button.disabled = false;
+    button.classList.remove("busy");
+  }
+}
+
+$("pw-verify-btn").addEventListener("click", verifyPasswordCode);
+
+[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog, revealDialog].forEach((dialog) => {
   dialog.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
   // Clicking the dimmed backdrop (outside the box) closes the popup.
   dialog.addEventListener("click", (event) => {
@@ -896,6 +1207,53 @@ $("name-form").addEventListener("submit", (event) => {
     }
   );
 });
+
+// ---------- Recovery code: eye button on the profile tile ----------
+// Eye -> password prompt -> the code replaces "Saved" in the tile; eye again hides it.
+const EYE_ON_SVG = EYE_SVG;
+let recoveryVisible = false;
+
+function hideRecoveryCode(hasCode = Boolean(profileUser && profileUser.has_recovery_code)) {
+  recoveryVisible = false;
+  const text = $("pd-recovery");
+  text.textContent = hasCode ? "✓ Saved" : "Not created";
+  text.classList.remove("code");
+  const eye = $("recovery-eye");
+  eye.hidden = !hasCode;
+  eye.innerHTML = EYE_ON_SVG;
+  eye.title = "Show recovery code";
+  eye.setAttribute("aria-label", eye.title);
+}
+
+$("recovery-eye").addEventListener("click", () => {
+  if (recoveryVisible) hideRecoveryCode();
+  else openDialog(revealDialog);
+});
+
+$("reveal-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  setError(form, "");
+  try {
+    const result = await withBusy(form, () =>
+      api("/api/recovery-code", { method: "POST", body: JSON.stringify({ current_password: form.current.value }) })
+    );
+    revealDialog.close();
+    recoveryVisible = true;
+    const text = $("pd-recovery");
+    text.textContent = result.recovery_code;
+    text.classList.add("code");
+    const eye = $("recovery-eye");
+    eye.innerHTML = EYE_OFF_SVG;
+    eye.title = "Hide recovery code";
+    eye.setAttribute("aria-label", eye.title);
+  } catch (err) {
+    setError(form, err.message);
+    form.current.select();
+  }
+});
+
+$("add-name-btn").addEventListener("click", () => $("open-name-btn").click());
 
 // ---------- Recovery code ----------
 
@@ -1056,12 +1414,13 @@ usernameForm.addEventListener("submit", (event) => {
 passwordForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target;
-  if (form.password.value !== form.confirm.value) {
-    setError(form, "New passwords do not match.");
+  // Enter in the recovery code field verifies it first.
+  if (!passwordCodeVerified) {
+    verifyPasswordCode();
     return;
   }
-  if (form.password.value === form.current.value) {
-    setError(form, "The new password must be different from the current one.");
+  if (form.password.value !== form.confirm.value) {
+    setError(form, "New passwords do not match.");
     return;
   }
   submitDialog(
@@ -1069,7 +1428,7 @@ passwordForm.addEventListener("submit", (event) => {
     () =>
       api("/api/change-password", {
         method: "POST",
-        body: JSON.stringify({ current_password: form.current.value, new_password: form.password.value }),
+        body: JSON.stringify({ recovery_code: form.code.value, new_password: form.password.value }),
       }),
     () => "Password updated successfully. Other devices have been logged out."
   );
@@ -1150,7 +1509,11 @@ function openEditor(plan) {
   editor.salary.focus();
 }
 
-$("new-plan-btn").addEventListener("click", () => openEditor(null));
+$("new-plan-btn").addEventListener("click", () => {
+  closeDrawer();
+  openEditor(null);
+});
+$("welcome-new-btn").addEventListener("click", () => openEditor(null));
 $("add-row-btn").addEventListener("click", () => addRow().querySelector("input").focus());
 $("cancel-btn").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));
 editor.addEventListener("input", updateEditorTotal);

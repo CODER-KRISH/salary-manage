@@ -92,7 +92,14 @@
   <!-- ===== App ===== -->
   <div id="app-view" hidden>
     <header class="topbar">
-      <div class="brand"><span class="logo">₹</span> Salary Manager</div>
+      <div class="topbar-left">
+        <!-- Phones only: opens My plans as a slide-in drawer -->
+        <button type="button" class="menu-btn" id="menu-btn" aria-label="Open my plans" title="My plans"
+          aria-controls="plans-drawer" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="brand"><span class="logo">₹</span> Salary Manager</div>
+      </div>
       <div class="user">
         <button type="button" class="theme-btn" data-theme-toggle></button>
         <button type="button" class="profile-btn" id="profile-btn" title="Profile" aria-label="Open profile">
@@ -103,11 +110,16 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
           <span class="btn-label">Log out</span>
         </button>
+        <!-- Phones only: replaces the avatar; opens Profile / Create plan / Log out -->
+        <button type="button" class="more-btn" id="more-btn" aria-label="More options" title="More options"
+          aria-haspopup="menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
       </div>
     </header>
 
     <main class="layout">
-      <aside class="sidebar">
+      <aside class="sidebar" id="plans-drawer" aria-label="My plans">
         <div class="sidebar-head">
           <div class="sidebar-title">
             <input type="checkbox" id="select-all" class="plan-check" aria-label="Select all plans" title="Select all" hidden>
@@ -121,13 +133,24 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
             <span>Delete (<span id="bulk-delete-count">00</span>)</span>
           </button>
+          <button type="button" class="icon-btn drawer-close" id="drawer-close" aria-label="Close my plans" title="Close">✕</button>
         </div>
         <ul id="plan-list" class="plan-list"></ul>
         <div id="empty-list" class="empty-list" hidden>
           <p>No plans yet. Create your first salary split, or start from an example.</p>
           <button type="button" class="btn btn-secondary btn-sm" id="import-btn">Import example plan</button>
         </div>
+        <!-- Phones only: theme and log out live at the bottom of the drawer -->
+        <div class="drawer-footer">
+          <button type="button" class="drawer-action" data-theme-toggle data-label></button>
+          <button type="button" class="drawer-action drawer-logout" id="drawer-logout-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+            <span>Log out</span>
+          </button>
+        </div>
       </aside>
+
+      <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
 
       <section class="content">
         <p id="toast" class="toast" hidden></p>
@@ -135,7 +158,15 @@
         <!-- Welcome / nothing selected -->
         <div id="welcome" class="card welcome">
           <h1>Welcome 👋</h1>
-          <p class="muted">Select a plan on the left, or create a new one to see how your salary is split.</p>
+          <p class="muted">
+            <span class="desktop-only">Select a plan on the left, or create a new one to see how your salary is split.</span>
+            <span class="phone-only">Open ☰ My plans to pick a plan, or create a new one to see how your salary is split.</span>
+          </p>
+          <!-- Phones only: the create button lives here instead of in the plans drawer -->
+          <button type="button" class="btn btn-primary phone-only welcome-create" id="welcome-new-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Create a plan
+          </button>
         </div>
 
         <!-- Plan details -->
@@ -145,7 +176,13 @@
           <!-- Plan name on top, then one row: [total with the income chips under it] ... [Edit / Delete],
                centred vertically whether the chips are shown or not -->
           <div class="plan-head">
-            <p class="eyebrow"><span id="plan-name"></span></p>
+            <p class="eyebrow">
+              <span id="plan-name"></span>
+              <span class="plan-created" id="plan-created-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                <span><span class="created-word">Created </span><time id="plan-created"></time></span>
+              </span>
+            </p>
             <div class="plan-title-row">
               <div class="plan-total">
                 <h1 id="plan-title"></h1>
@@ -203,20 +240,36 @@
         <!-- Profile -->
         <div id="profile" class="card profile" hidden>
           <div class="profile-head">
-            <span class="avatar avatar-lg" id="profile-avatar"></span>
+            <button type="button" class="avatar-edit" id="avatar-edit-btn" aria-label="Change profile photo"
+              title="Change profile photo" aria-haspopup="menu" aria-expanded="false">
+              <span class="avatar avatar-lg" id="profile-avatar"></span>
+              <span class="avatar-edit-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+              </span>
+            </button>
+            <input type="file" id="avatar-input" accept="image/jpeg,image/png,image/webp" hidden>
             <div>
               <p class="eyebrow">Profile</p>
-              <h1 id="profile-greeting">Hello</h1>
+              <h1 id="profile-greeting"><span class="desktop-only">Hello, </span><span id="profile-fullname"></span><span class="desktop-only"> 👋</span></h1>
               <p class="muted" id="profile-handle"></p>
+              <!-- Shown when no first / last name is saved yet: the heading falls back to the username -->
+              <button type="button" class="link-btn add-name" id="add-name-btn" hidden>Add your name</button>
             </div>
           </div>
 
           <dl class="profile-details">
-            <div><dt>First name</dt><dd id="pd-first">—</dd></div>
-            <div><dt>Last name</dt><dd id="pd-last">—</dd></div>
+            <div class="pd-name"><dt>First name</dt><dd id="pd-first">—</dd></div>
+            <div class="pd-name"><dt>Last name</dt><dd id="pd-last">—</dd></div>
             <div><dt>Account created</dt><dd id="pd-created">—</dd></div>
-            <div><dt>Saved plans</dt><dd id="pd-plans">—</dd></div>
-            <div><dt>Recovery code</dt><dd id="pd-recovery">—</dd></div>
+            <div>
+              <dt>Recovery code</dt>
+              <dd class="pd-recovery">
+                <span id="pd-recovery">—</span>
+                <!-- Asks for the password, then shows the code right here -->
+                <button type="button" class="reveal-btn" id="recovery-eye" aria-label="Show recovery code"
+                  title="Show recovery code" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              </dd>
+            </div>
           </dl>
 
           <div class="notice" id="recovery-notice" hidden>
@@ -350,6 +403,30 @@
     </form>
   </dialog>
 
+  <!-- Eye button on the Recovery code tile: password first, then the code is shown in the tile -->
+  <dialog id="reveal-dialog" class="modal" aria-labelledby="reveal-dialog-title">
+    <form id="reveal-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="reveal-dialog-title">Show recovery code</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <fieldset class="fields stack">
+        <p class="muted small">Enter your password to see your recovery code.</p>
+        <label>Password
+          <span class="password-field">
+            <input name="current" type="password" autocomplete="current-password" required>
+          </span>
+        </label>
+      </fieldset>
+      <p class="form-error" hidden></p>
+      <p class="form-success" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Show code</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="name-dialog" class="modal" aria-labelledby="name-dialog-title">
     <form id="name-form" class="stack" autocomplete="off">
       <div class="modal-head">
@@ -447,10 +524,24 @@
         <h2 id="password-dialog-title">Change password</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
-      <fieldset class="fields stack">
-        <label>Current password
-          <input name="current" type="password" autocomplete="current-password" required>
+      <!-- No recovery code yet: it is needed to change the password -->
+      <div class="notice" id="pw-no-code" hidden>
+        <span>You need a recovery code to change your password. Create one first, keep it safe, then come back here.</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="pw-create-code-btn">Create code</button>
+      </div>
+      <!-- Step 1: verify the recovery code -->
+      <fieldset class="fields stack" id="pw-step1">
+        <p class="muted small">First verify it's you with your recovery code.</p>
+        <label>Recovery code
+          <span class="verify-row">
+            <input name="code" class="code-input" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" required>
+            <button type="button" class="btn btn-secondary" id="pw-verify-btn">Verify</button>
+          </span>
+          <span class="hint ok" id="pw-verified-hint" hidden>✓ Recovery code verified. Now choose a new password.</span>
         </label>
+      </fieldset>
+      <!-- Step 2: unlocked once the code is verified -->
+      <fieldset class="fields stack" id="pw-step2" disabled>
         <label>New password
           <input name="password" type="password" autocomplete="new-password" minlength="8" required>
           <span class="hint">At least 8 characters, different from your current password.</span>
@@ -463,7 +554,7 @@
       <p class="form-success" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">Update password</button>
+        <button type="submit" class="btn btn-primary" id="pw-submit-btn">Update password</button>
       </div>
     </form>
   </dialog>

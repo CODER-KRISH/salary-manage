@@ -37,6 +37,9 @@ LOCKOUT_HOURS = 24
 RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 RECOVERY_LENGTH = 16
 FIND_ACCOUNT_LIMIT = 10  # wrong recovery codes per IP address per hour on "forgot username"
+# Profile photo: data URL of a JPEG / PNG / WebP image, at most 40 KB once decoded.
+AVATAR_RE = re.compile(r"^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$")
+MAX_AVATAR_BYTES = 40 * 1024
 
 # Example plan users can import from the empty plan list: (salary, plan_date, items).
 SAMPLE_PLANS = [
@@ -205,6 +208,45 @@ def find_user_by_code(db, code):
     return row
 
 
+def check_recovery_code(db, user_id, code):
+    """Raise unless `code` is the logged-in user's recovery code. Wrong codes count towards the
+    same lockout as "forgot password" (MAX_LOGIN_ATTEMPTS, then LOCKOUT_HOURS).
+    Errors use 403, not 401, so the app doesn't treat them as "logged out"."""
+    row = db.execute(
+        """SELECT recovery_hash, recovery_locked_until, recovery_locked_until > now() AS locked
+             FROM users WHERE id = %s""",
+        (user_id,),
+    ).fetchone()
+    if not row["recovery_hash"]:
+        raise ApiError("You don't have a recovery code yet. Create one in your profile first.")
+    if row["locked"]:
+        raise ApiError(
+            f"Recovery locked for {LOCKOUT_HOURS} hours.",
+            423,
+            locked_until=row["recovery_locked_until"].isoformat(),
+        )
+    if check_password_hash(row["recovery_hash"], normalize_code(code)):
+        db.execute("UPDATE users SET recovery_failed = 0 WHERE id = %s", (user_id,))
+        return
+    result = db.execute(
+        """UPDATE users SET
+             recovery_failed = CASE WHEN recovery_failed + 1 >= %(max)s THEN 0 ELSE recovery_failed + 1 END,
+             recovery_locked_until = CASE WHEN recovery_failed + 1 >= %(max)s
+                                          THEN now() + %(hours)s * interval '1 hour' END
+           WHERE id = %(id)s
+           RETURNING recovery_failed, recovery_locked_until""",
+        {"max": MAX_LOGIN_ATTEMPTS, "hours": LOCKOUT_HOURS, "id": user_id},
+    ).fetchone()
+    if result["recovery_locked_until"] is not None:
+        raise ApiError(
+            f"Recovery locked for {LOCKOUT_HOURS} hours.",
+            423,
+            locked_until=result["recovery_locked_until"].isoformat(),
+        )
+    left = MAX_LOGIN_ATTEMPTS - result["recovery_failed"]
+    raise ApiError(f"Wrong recovery code ({left} of {MAX_LOGIN_ATTEMPTS} left).", 403)
+
+
 def require_current_password(db, password):
     row = db.execute("SELECT * FROM users WHERE id = %s", (session["user_id"],)).fetchone()
     if not check_password_hash(row["password_hash"], str(password or "")):
@@ -325,7 +367,7 @@ def me():
 @login_required
 def profile():
     row = get_db().execute(
-        """SELECT u.username, u.first_name, u.last_name, u.created_at,
+        """SELECT u.username, u.first_name, u.last_name, u.created_at, u.avatar,
                   u.recovery_hash IS NOT NULL AS has_recovery_code,
                   (SELECT COUNT(*) FROM plans p WHERE p.user_id = u.id) AS plan_count
              FROM users u WHERE u.id = %s""",
@@ -333,6 +375,41 @@ def profile():
     ).fetchone()
     row["created_at"] = row["created_at"].isoformat()
     return jsonify(row)
+
+
+def is_image(kind, raw):
+    """The decoded bytes really are the image type the data URL claims."""
+    if kind == "jpeg":
+        return raw.startswith(bytes.fromhex("ffd8ff"))
+    if kind == "png":
+        return raw.startswith(bytes.fromhex("89504e470d0a1a0a"))
+    return raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+
+
+@app.post("/api/avatar")
+@login_required
+def set_avatar():
+    image = json_body().get("image")
+    match = AVATAR_RE.match(image) if isinstance(image, str) else None
+    if not match:
+        raise ApiError("Please choose a JPEG, PNG or WebP image.")
+    try:
+        raw = base64.b64decode(match.group(2), validate=True)
+    except ValueError:
+        raise ApiError("That image could not be read.")
+    if len(raw) > MAX_AVATAR_BYTES:
+        raise ApiError("That image is too large. Try a smaller photo.")
+    if not is_image(match.group(1), raw):
+        raise ApiError("That file is not a valid image.")
+    get_db().execute("UPDATE users SET avatar = %s WHERE id = %s", (image, session["user_id"]))
+    return jsonify(avatar=image)
+
+
+@app.delete("/api/avatar")
+@login_required
+def remove_avatar():
+    get_db().execute("UPDATE users SET avatar = NULL WHERE id = %s", (session["user_id"],))
+    return jsonify(avatar=None)
 
 
 @app.post("/api/update-name")
@@ -470,11 +547,20 @@ def change_username():
     return jsonify(username=username)
 
 
+@app.post("/api/verify-recovery-code")
+@login_required
+def verify_recovery_code():
+    """Step 1 of "Change password": the recovery code proves it's the owner."""
+    check_recovery_code(get_db(), session["user_id"], json_body().get("recovery_code"))
+    return jsonify(ok=True)
+
+
 @app.post("/api/change-password")
 @login_required
 def change_password():
+    """Step 2 of "Change password". The recovery code is checked again here, so step 1
+    cannot be skipped by calling this endpoint directly."""
     data = json_body()
-    current = str(data.get("current_password", ""))
     new = str(data.get("new_password", ""))
 
     db = get_db()
@@ -482,10 +568,9 @@ def change_password():
     if row is None:
         session.clear()
         raise ApiError("Please log in first.", 401)
-    if not check_password_hash(row["password_hash"], current):
-        raise ApiError("Your current password is incorrect.", 403)
+    check_recovery_code(db, session["user_id"], data.get("recovery_code"))
     validate_new_password(new)
-    if new == current:
+    if check_password_hash(row["password_hash"], new):
         raise ApiError("The new password must be different from the current one.")
 
     # Bumping session_version invalidates the login cookie on every other device;
