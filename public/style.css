@@ -1942,27 +1942,28 @@ tfoot .num {
   }
 
   /* Plan list becomes a row of rounded salary chips. */
+  /* Always three chips per row, whatever the phone width (e.g. 384px Galaxy A55). */
   .plan-list {
-    flex-direction: row;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
 
   .plan-row .plan-item,
   .plan-row.selecting .plan-item {
-    width: auto;
-    padding: 6px 16px;
+    width: 100%;
+    padding: 6px 4px;
     border: 1.5px solid var(--border);
     border-radius: 999px;
   }
 
   .plan-row.selecting .plan-item {
-    padding-left: 34px;
+    padding-left: 24px;
   }
 
   .plan-row .plan-check {
     top: 50%;
-    left: 12px;
+    left: 8px;
     margin-top: -8px;
   }
 
