@@ -930,8 +930,10 @@ input[readonly] {
 }
 
 .pd-recovery .code {
-  font-size: 0.95rem;
-  letter-spacing: 0.06em;
+  font-size: 0.86rem;
+  letter-spacing: 0.03em;
+  white-space: nowrap; /* keep XXXX-XXXX-XXXX-XXXX on one line */
+  overflow-wrap: normal;
   user-select: all;
 }
 
@@ -966,6 +968,20 @@ input[readonly] {
   height: 18px;
 }
 
+/* Eye and copy side by side at the right of the tile. */
+.reveal-btn + .reveal-btn {
+  margin-left: -6px;
+}
+
+.pd-recovery #pd-recovery {
+  flex: 1;
+  min-width: 0;
+}
+
+.reveal-btn.copied {
+  color: var(--ok);
+}
+
 .add-name {
   margin-top: 4px;
 }
@@ -976,8 +992,37 @@ input[readonly] {
   gap: 10px;
 }
 
-.profile-actions #profile-close-btn {
-  margin-left: auto;
+/* Back to the plans: small arrow button in the top-left corner of the profile card. */
+.card-back {
+  display: grid;
+  flex-shrink: 0;
+  align-self: flex-start;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--muted);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease), transform 0.15s var(--ease);
+}
+
+.card-back:hover {
+  color: var(--text);
+  background: var(--surface);
+  transform: translateX(-2px);
+}
+
+.card-back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card-back svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* ---------- Popups ---------- */
@@ -2284,8 +2329,19 @@ tfoot .num {
      in the top-bar three-dot menu, so the name tiles and those buttons go. The recovery code is
      shown with the eye button on its tile. */
   .pd-name,
-  .profile-actions .btn-outline {
+  .profile-actions {
     display: none;
+  }
+
+  /* Centred profile head: the back arrow sits in the card's top-left corner. */
+  .profile {
+    position: relative;
+  }
+
+  .profile-head .card-back {
+    position: absolute;
+    top: 14px;
+    left: 14px;
   }
 
   /* Profile: photo centred on top, then the name, then @username. */

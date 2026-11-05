@@ -240,6 +240,9 @@
         <!-- Profile -->
         <div id="profile" class="card profile" hidden>
           <div class="profile-head">
+            <button type="button" class="card-back" id="profile-close-btn" aria-label="Back" title="Back">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+            </button>
             <button type="button" class="avatar-edit" id="avatar-edit-btn" aria-label="Change profile photo"
               title="Change profile photo" aria-haspopup="menu" aria-expanded="false">
               <span class="avatar avatar-lg" id="profile-avatar"></span>
@@ -268,6 +271,9 @@
                 <!-- Asks for the password, then shows the code right here -->
                 <button type="button" class="reveal-btn" id="recovery-eye" aria-label="Show recovery code"
                   title="Show recovery code" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <!-- Copy: only while the code is shown -->
+                <button type="button" class="reveal-btn" id="recovery-copy" aria-label="Copy recovery code"
+                  title="Copy recovery code" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
               </dd>
             </div>
           </dl>
@@ -294,7 +300,6 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
               Change password
             </button>
-            <button type="button" class="btn btn-ghost" id="profile-close-btn">Back</button>
           </div>
         </div>
 

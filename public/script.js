@@ -1209,9 +1209,14 @@ $("name-form").addEventListener("submit", (event) => {
 });
 
 // ---------- Recovery code: eye button on the profile tile ----------
-// Eye -> password prompt -> the code replaces "Saved" in the tile; eye again hides it.
+// Eye -> password prompt -> the code replaces "Saved" in the tile and the eye makes way for a copy icon.
+// Opening the profile again shows "Saved" with the eye again.
 const EYE_ON_SVG = EYE_SVG;
+const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const CHECK_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 let recoveryVisible = false;
+let copyResetTimer;
 
 function hideRecoveryCode(hasCode = Boolean(profileUser && profileUser.has_recovery_code)) {
   recoveryVisible = false;
@@ -1223,12 +1228,36 @@ function hideRecoveryCode(hasCode = Boolean(profileUser && profileUser.has_recov
   eye.innerHTML = EYE_ON_SVG;
   eye.title = "Show recovery code";
   eye.setAttribute("aria-label", eye.title);
+  const copy = $("recovery-copy");
+  copy.hidden = true; // only while the code is shown
+  clearTimeout(copyResetTimer);
+  copy.innerHTML = COPY_SVG;
+  copy.classList.remove("copied");
 }
 
 $("recovery-eye").addEventListener("click", () => {
   if (recoveryVisible) hideRecoveryCode();
   else openDialog(revealDialog);
 });
+
+async function copyRecoveryCode() {
+  const copy = $("recovery-copy");
+  try {
+    await navigator.clipboard.writeText($("pd-recovery").textContent);
+    toast("Recovery code copied.");
+    copy.innerHTML = CHECK_SVG; // brief tick on the button
+    copy.classList.add("copied");
+    clearTimeout(copyResetTimer);
+    copyResetTimer = setTimeout(() => {
+      copy.innerHTML = COPY_SVG;
+      copy.classList.remove("copied");
+    }, 1500);
+  } catch {
+    toast("Couldn't copy. Select the code and copy it manually.");
+  }
+}
+
+$("recovery-copy").addEventListener("click", copyRecoveryCode);
 
 $("reveal-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1243,10 +1272,8 @@ $("reveal-form").addEventListener("submit", async (event) => {
     const text = $("pd-recovery");
     text.textContent = result.recovery_code;
     text.classList.add("code");
-    const eye = $("recovery-eye");
-    eye.innerHTML = EYE_OFF_SVG;
-    eye.title = "Hide recovery code";
-    eye.setAttribute("aria-label", eye.title);
+    $("recovery-eye").hidden = true; // code shown: only the copy icon (hidden again when the profile reloads)
+    $("recovery-copy").hidden = false;
   } catch (err) {
     setError(form, err.message);
     form.current.select();
