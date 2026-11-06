@@ -839,16 +839,6 @@ input[readonly] {
   height: 18px;
 }
 
-/* On the login screen the button sits in the top-right corner of the page. */
-.theme-btn-floating {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 20;
-  background: var(--card);
-  box-shadow: var(--shadow);
-}
-
 .profile-btn {
   display: flex;
   align-items: center;
@@ -1320,7 +1310,8 @@ input[readonly] {
   gap: 24px;
   max-width: 1600px;
   margin: 0 auto;
-  padding: 24px;
+  --layout-pad: 24px;
+  padding: var(--layout-pad);
 }
 
 .sidebar {
@@ -1347,18 +1338,166 @@ input[readonly] {
   margin-bottom: 12px;
 }
 
+/* My Plans head: [search] ..... My Plans ..... [+ / x]. The title is centred on the card. */
+.sidebar-head {
+  position: relative;
+  min-height: 44px;
+}
+
 .sidebar-head h2 {
-  font-size: 1rem;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* Search open / close: one smooth ease-in-out curve and the same length both ways. */
+.sidebar-head {
+  --search-time: 0.38s;
+  --search-ease: cubic-bezier(0.45, 0, 0.2, 1);
+}
+
+.sidebar-title {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  transition: opacity 0.22s ease;
+}
+
+/* Square 34px icon buttons: search, + and (phones) close. */
+.head-btn,
+#new-plan-btn {
+  position: relative;
+  z-index: 2; /* above the search box */
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+/* Search button: clear border, like the close button. */
+.head-btn {
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--text) 28%, var(--border));
+  cursor: pointer;
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+
+/* background-color, not the background shorthand: the shorthand would reset the search
+   button's background-clip and let the fill cover the search box's border while closing. */
+.head-btn:hover {
+  color: var(--text);
+  background-color: var(--field);
+}
+
+/* Search open: the button's own border goes at once, so the icon sits inside the search box.
+   Closing: the border only comes back once the box has shrunk back to button size. */
+.search-btn {
+  /* Hover fill stays inside the border, so while the button's own border is off (search open
+     or closing) it can't paint over the search box's border underneath. */
+  background-clip: padding-box;
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease),
+    border-color 0s linear var(--search-time); /* back in the frame the shrink ends */
+}
+
+.searching .search-btn {
+  color: var(--text);
+  background-color: transparent;
+  border-color: transparent;
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease), border-color 0s;
+}
+
+.head-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.head-btn svg,
+#new-plan-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Search box: tucked behind the search button; when the search opens it grows to the right,
+   up to the button on the other side (34px + 8px gap). */
+.plan-search {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  /* Room for the icon via text-indent, not padding: 42px of left padding would keep the box
+     22px wider than the button (it stopped short, then vanished), and animating the padding
+     made the text slide. The indent never moves, so the growing box just uncovers the text. */
+  padding: 0 12px 0 0;
+  text-indent: 42px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid color-mix(in srgb, var(--text) 28%, var(--border));
+  border-radius: 10px;
+  outline: none;
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 -50%;
+  /* Closing: the box shrinks fully visible and hides in the same frame the button's border
+     comes back, once it is exactly button-sized, so the outline never dims or blinks. */
+  transition: width var(--search-time) var(--search-ease), opacity 0s linear var(--search-time);
+}
+
+/* No blue focus border / glow on the search box: it keeps its plain grey border. */
+.plan-search:focus {
+  border-color: color-mix(in srgb, var(--text) 28%, var(--border));
+  box-shadow: none;
+}
+
+/* Closing: the text and placeholder go at once, so they don't show in the shrinking box. */
+.sidebar-head:not(.searching) .plan-search,
+.sidebar-head:not(.searching) .plan-search::placeholder {
+  color: transparent;
+}
+
+.searching .plan-search {
+  width: calc(100% - 42px);
+  opacity: 1;
+  pointer-events: auto;
+  /* Opening: shown in the same frame the button's border goes (no fade, so no dim outline),
+     then it grows to the right. */
+  transition: width var(--search-time) var(--search-ease), opacity 0s;
+}
+
+.searching .sidebar-title {
+  opacity: 0;
+}
+
+/* Closing: "My Plans" comes back once the box has shrunk past the middle. */
+.sidebar-title {
+  transition-delay: 0.16s;
+}
+
+.searching .sidebar-title {
+  transition-delay: 0s;
+}
+
+/* Search matched nothing. */
+.no-match {
+  padding: 14px 8px;
+  font-size: 0.88rem;
+  text-align: center;
+  color: var(--muted);
 }
 
 .sidebar-title {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.sidebar-head {
-  min-height: 32px;
 }
 
 .btn:disabled {
@@ -1684,9 +1823,17 @@ input[readonly] {
     overflow: hidden;
   }
 
+  .content:has(> #editor:not([hidden])) {
+    overflow: hidden;
+  }
+
+  #editor:not([hidden]) {
+    max-height: 100%;
+  }
+
   #plan-view {
     height: 100%;
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 320px; /* wide centre, slim progress-bar column */
     grid-template-areas: "main side";
     align-items: stretch;
   }
@@ -1920,12 +2067,12 @@ input[readonly] {
   color: var(--warn);
 }
 
-/* Summary tiles: two per row; each tile is itself the progress bar (background filled to the share).
-   [badge] Type
-   ₹3,000      17.9% */
+/* Contributions / By bank: each line is a rounded progress bar with its text inside,
+   filled from the left to its share of the total.
+   ( Fixed Savings ......... ₹3,000  17.9% ) */
 .summary {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -1934,56 +2081,45 @@ input[readonly] {
   isolation: isolate;
   overflow: hidden;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "badge name name" "amount amount pct";
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "name amount pct";
   align-items: center;
   column-gap: 8px;
-  row-gap: 6px;
   min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--tile-color, var(--accent)) 30%, var(--border));
-  border-radius: 12px;
+  min-height: 32px;
+  padding: 5px 14px;
   background: var(--surface);
-  transition: box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
+  border: 1px solid color-mix(in srgb, var(--tile-color, var(--accent)) 35%, var(--border));
+  border-radius: 999px;
   animation: fade-up 0.35s var(--ease) backwards;
   animation-delay: calc(var(--i, 0) * 40ms);
 }
 
-/* The fill: grows from the left to the tile's share. */
+/* The fill: soft gradient in the category / bank colour, light enough to read the text on. */
 .tile::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
   z-index: -1;
   width: var(--share, 0%);
-  background: color-mix(in srgb, var(--tile-color, var(--accent)) 34%, var(--surface));
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--tile-color, var(--accent)) 45%, var(--surface)),
+    color-mix(in srgb, var(--tile-color, var(--accent)) 25%, var(--surface)));
   animation: bar-grow 0.7s var(--ease) backwards;
   animation-delay: calc(var(--i, 0) * 40ms + 0.1s);
 }
 
-.tile:hover {
-  box-shadow: var(--shadow-lg);
-  border-color: color-mix(in srgb, var(--tile-color, var(--accent)) 55%, var(--border));
-}
-
+/* No letter badge in the bar layout. */
 .tile-badge {
-  grid-area: badge;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #fff;
-  background: var(--tile-color, var(--accent));
+  display: none;
 }
 
 .tile .name {
   grid-area: name;
   min-width: 0;
   overflow: hidden;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1991,7 +2127,7 @@ input[readonly] {
 
 .tile .amount {
   grid-area: amount;
-  font-size: 1.02rem;
+  font-size: 0.82rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1999,7 +2135,8 @@ input[readonly] {
 
 .tile .pct {
   grid-area: pct;
-  font-size: 0.8rem;
+  min-width: 3.2em;
+  font-size: 0.72rem;
   font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -2074,12 +2211,39 @@ tfoot .num {
 
 /* ---------- Editor ---------- */
 /* Title row: [Edit plan ............ Cancel  Save] */
+/* Editor: the title bar (title, Cancel / Save) stays put; only the body under it scrolls.
+   The card is at most one screen tall under the top bar. */
+#editor:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--topbar-h, 67px) - 2 * var(--layout-pad));
+  max-height: calc(100dvh - var(--topbar-h, 67px) - 2 * var(--layout-pad));
+  margin-bottom: 0; /* so card + layout padding is exactly one screen */
+  padding: 0;
+  overflow: hidden;
+}
+
 .editor-head {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 18px;
+  padding: 22px 22px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 22px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.editor-body::-webkit-scrollbar {
+  display: none;
 }
 
 .editor h1 {
@@ -2239,7 +2403,7 @@ tfoot .num {
 @media (max-width: 860px) {
   .layout {
     grid-template-columns: 1fr;
-    padding: 16px;
+    --layout-pad: 16px;
   }
 
   .sidebar {
@@ -2299,6 +2463,14 @@ tfoot .num {
     gap: 10px;
   }
 
+  .editor-head {
+    padding: 16px 16px 14px;
+  }
+
+  .editor-body {
+    padding: 4px 16px 16px;
+  }
+
   /* Editor Cancel / Save: icon buttons in the title row, like Edit / Delete. */
   .editor-head .actions .btn {
     width: 38px;
@@ -2317,23 +2489,16 @@ tfoot .num {
     display: none;
   }
 
-  /* Drawer head: a "Create plan" text button (no + icon), centred in the space between
-     "My plans" and the close button (equal gaps on both sides). */
+  /* Drawer head: [search] My Plans [x]. New plans are made from the three-dot menu,
+     so the drawer has no create button. */
   #new-plan-btn {
-    height: 34px;
-    margin: 0 auto;
-    padding: 0 16px;
-    white-space: nowrap;
-  }
-
-  #new-plan-btn svg {
     display: none;
   }
 
   /* ----- Phone: compact layout ----- */
   .layout {
     gap: 14px;
-    padding: 12px;
+    --layout-pad: 12px;
   }
 
   .sidebar {
@@ -2439,6 +2604,11 @@ tfoot .num {
   .profile-corner {
     top: 14px;
     right: 14px;
+  }
+
+  /* Phones switch theme from the three-dot menu, so the profile card only keeps Log Out. */
+  .profile-corner [data-theme-toggle] {
+    display: none; /* only the theme button: Log Out shares the theme-btn look */
   }
 
   .profile-head h1 {
@@ -2557,53 +2727,6 @@ tfoot .num {
 
   .summary {
     gap: 6px;
-  }
-
-  /* Phone: each tile is a rounded progress bar with its text inside, one per line.
-     ( Fixed Savings ......... ₹3,000  17.9% )   filled from the left to the share */
-  .summary {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .tile-badge {
-    display: none;
-  }
-
-  .tile {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: "name amount pct";
-    column-gap: 8px;
-    min-height: 32px;
-    padding: 5px 14px;
-    background: var(--surface);
-    border: 1px solid color-mix(in srgb, var(--tile-color, var(--accent)) 35%, var(--border));
-    border-radius: 999px;
-  }
-
-  .tile:hover {
-    box-shadow: none;
-  }
-
-  /* Fill: soft gradient in the category / bank colour, light enough to read the text on. */
-  .tile::before {
-    border-radius: 999px;
-    background: linear-gradient(90deg,
-      color-mix(in srgb, var(--tile-color, var(--accent)) 45%, var(--surface)),
-      color-mix(in srgb, var(--tile-color, var(--accent)) 25%, var(--surface)));
-  }
-
-  .tile .name {
-    font-size: 0.82rem;
-  }
-
-  .tile .amount {
-    font-size: 0.82rem;
-  }
-
-  .tile .pct {
-    min-width: 3.2em;
-    font-size: 0.72rem;
   }
 
   /* Breakdown: each row becomes two lines, no sideways scrolling.

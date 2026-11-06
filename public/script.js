@@ -37,8 +37,8 @@ function updateThemeButtons({ spin = false } = {}) {
   document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
     button.innerHTML = dark ? SUN_SVG : MOON_SVG;
     // Buttons with data-label (the phone drawer) also say what they switch to.
-    if ("label" in button.dataset) button.insertAdjacentHTML("beforeend", `<span>${dark ? "Light mode" : "Dark mode"}</span>`);
-    button.title = dark ? "Switch to light mode" : "Switch to dark mode";
+    if ("label" in button.dataset) button.insertAdjacentHTML("beforeend", `<span>${dark ? "Light Mode" : "Dark Mode"}</span>`);
+    button.title = dark ? "Switch to Light Mode" : "Switch to Dark Mode";
     button.setAttribute("aria-label", button.title);
     if (spin && !reduceMotion.matches) {
       button.firstChild.animate(
@@ -222,7 +222,7 @@ function setPasswordVisible(button, input, visible) {
   input.type = visible ? "text" : "password";
   button.innerHTML = visible ? EYE_OFF_SVG : EYE_SVG;
   button.setAttribute("aria-pressed", visible);
-  button.title = visible ? "Hide password" : "Show password";
+  button.title = visible ? "Hide Password" : "Show Password";
   button.setAttribute("aria-label", button.title);
 }
 
@@ -488,6 +488,12 @@ async function windowWasClosed() {
 
 // ---------- App shell ----------
 
+// Top bar height as a CSS variable, so the plan editor can size itself to the screen under it.
+const topbar = document.querySelector(".topbar");
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty("--topbar-h", topbar.offsetHeight + "px");
+}).observe(topbar);
+
 function setUsername(username) {
   currentUsername = username;
   $("top-handle").textContent = "@" + username;
@@ -536,6 +542,55 @@ async function loadPlans() {
 const TRASH_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 
+// ---------- Search plans ----------
+// Matches the plan name, the total (with or without commas) and the date (dd-mm-yyyy).
+let planQuery = "";
+
+function matchesSearch(plan) {
+  const q = planQuery.trim().toLowerCase();
+  if (!q) return true;
+  const date = plan.plan_date ? plan.plan_date.split("-").reverse().join("-") : "";
+  const amount = formatINR(grossOf(plan));
+  const text = [plan.name || "Untitled Plan", amount, amount.replace(/[^0-9]/g, ""), date].join(" ").toLowerCase();
+  return text.includes(q);
+}
+
+function setSearchOpen(open) {
+  const input = $("plan-search");
+  const button = $("search-btn");
+  $("sidebar-head").classList.toggle("searching", open);
+  button.setAttribute("aria-expanded", String(open));
+  button.title = open ? "Close Search" : "Search Plans";
+  button.setAttribute("aria-label", button.title);
+  input.tabIndex = open ? 0 : -1;
+  if (open) {
+    input.focus({ preventScroll: true });
+  } else {
+    input.value = "";
+    if (planQuery) {
+      planQuery = "";
+      renderPlanList();
+    }
+  }
+}
+
+$("search-btn").addEventListener("click", () =>
+  setSearchOpen(!$("sidebar-head").classList.contains("searching"))
+);
+
+$("plan-search").addEventListener("input", (event) => {
+  planQuery = event.target.value;
+  renderPlanList();
+});
+
+$("plan-search").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    setSearchOpen(false);
+    $("search-btn").focus();
+  }
+});
+
 function renderPlanList() {
   const list = $("plan-list");
   list.replaceChildren();
@@ -545,20 +600,25 @@ function renderPlanList() {
   selectedIds.forEach((id) => ids.has(id) || selectedIds.delete(id));
   if (!plans.length) selecting = false;
 
-  plans.forEach((plan) => {
+  const shown = plans.filter(matchesSearch);
+  if (plans.length && !shown.length) {
+    list.append(el("li", { className: "no-match", textContent: "No plans match your search." }));
+  }
+
+  shown.forEach((plan) => {
     const balanced = plan.allocated === grossOf(plan);
     const checked = selecting && selectedIds.has(plan.id);
     const label = formatINR(grossOf(plan));
     const trash = el("button", {
       type: "button",
       className: "trash-btn",
-      title: "Delete plan",
-      ariaLabel: `Delete plan ${label}`,
+      title: "Delete Plan",
+      ariaLabel: `Delete Plan ${label}`,
       onclick: () => deletePlans([plan.id]),
     });
     trash.innerHTML = TRASH_SVG;
     // Phones: three-dot button with Edit / Delete instead of the bin.
-    const more = el("button", { type: "button", className: "row-more", title: "Plan options" });
+    const more = el("button", { type: "button", className: "row-more", title: "Plan Options" });
     more.innerHTML = DOTS_SVG;
     more.setAttribute("aria-label", `Options for plan ${label}`);
     more.setAttribute("aria-haspopup", "menu");
@@ -577,7 +637,7 @@ function renderPlanList() {
             type: "checkbox",
             className: "plan-check",
             checked,
-            ariaLabel: `Select plan ${label}`,
+            ariaLabel: `Select Plan ${label}`,
             onchange: (event) => {
               if (event.target.checked) selectedIds.add(plan.id);
               else selectedIds.delete(plan.id);
@@ -607,7 +667,7 @@ function renderPlanList() {
           className: "plan-date",
           textContent: plan.plan_date ? plan.plan_date.split("-").reverse().join("-") : "",
         }),
-        el("span", { className: "plan-meta", textContent: plan.name || "Untitled plan", title: plan.name || "" }),
+        el("span", { className: "plan-meta", textContent: plan.name || "Untitled Plan", title: plan.name || "" }),
         el("span", {
           className: "dot " + (balanced ? "ok" : "warn"),
           title: balanced ? "Fully allocated" : "Allocation does not match total credit",
@@ -731,11 +791,15 @@ async function editPlan(id) {
 $("more-btn").addEventListener("click", () =>
   openPopMenu($("more-btn"), [
     { label: "Profile", icon: USER_SVG, action: openProfile },
-    { label: "Create plan", icon: PLUS_SVG, action: () => openEditor(null) },
-    { label: "Edit name", icon: EDIT_SVG, action: () => $("open-name-btn").click() },
-    { label: "Change username", icon: AT_SVG, action: () => $("open-username-btn").click() },
-    { label: "Change password", icon: LOCK_SVG, action: () => $("open-password-btn").click() },
-    { label: "Log out", icon: LOGOUT_SVG, danger: true, action: logOut },
+    { label: "Create Plan", icon: PLUS_SVG, action: () => openEditor(null) },
+    { label: "Edit Name", icon: EDIT_SVG, action: () => $("open-name-btn").click() },
+    { label: "Change Username", icon: AT_SVG, action: () => $("open-username-btn").click() },
+    { label: "Change Password", icon: LOCK_SVG, action: () => $("open-password-btn").click() },
+    // Says what it switches to: Light Mode while dark, Dark Mode while light.
+    currentTheme() === "dark"
+      ? { label: "Light Mode", icon: SUN_SVG, action: () => setTheme("light") }
+      : { label: "Dark Mode", icon: MOON_SVG, action: () => setTheme("dark") },
+    { label: "Log Out", icon: LOGOUT_SVG, danger: true, action: logOut },
   ])
 );
 
@@ -782,10 +846,10 @@ $("avatar-input").addEventListener("change", async (event) => {
 });
 
 $("avatar-edit-btn").addEventListener("click", () => {
-  const items = [{ label: currentAvatar ? "Change photo" : "Upload photo", icon: UPLOAD_SVG, action: () => $("avatar-input").click() }];
+  const items = [{ label: currentAvatar ? "Change Photo" : "Upload Photo", icon: UPLOAD_SVG, action: () => $("avatar-input").click() }];
   if (currentAvatar) {
     items.push({
-      label: "Remove photo",
+      label: "Remove Photo",
       icon: TRASH_SVG,
       danger: true,
       action: async () => {
@@ -976,7 +1040,7 @@ function renderPlan(plan) {
   const gross = grossOf(plan);
 
   $("plan-title").textContent = formatINR(gross);
-  $("plan-name").textContent = plan.name || "Salary plan";
+  $("plan-name").textContent = plan.name || "Salary Plan";
   // Plan date = the day the plan was created (set automatically), shown as dd-mm-yyyy.
   $("plan-created").textContent = plan.plan_date ? plan.plan_date.split("-").reverse().join("-") : "";
   $("plan-created").dateTime = plan.plan_date || "";
@@ -1103,7 +1167,7 @@ $("forgot-btn").addEventListener("click", () =>
   openDialog(forgotDialog, () => {
     foundAccount = null;
     $("forgot-step2").hidden = true;
-    $("forgot-submit").textContent = "Find my account";
+    $("forgot-submit").textContent = "Find My Account";
   })
 );
 // Change password: step 1 verifies the recovery code, step 2 (new password) unlocks after that.
@@ -1222,7 +1286,7 @@ function hideRecoveryCode(hasCode = Boolean(profileUser && profileUser.has_recov
   const eye = $("recovery-eye");
   eye.hidden = !hasCode;
   eye.innerHTML = EYE_ON_SVG;
-  eye.title = "Show recovery code";
+  eye.title = "Show Recovery Code";
   eye.setAttribute("aria-label", eye.title);
   const copy = $("recovery-copy");
   copy.hidden = true; // only while the code is shown
@@ -1328,7 +1392,7 @@ function openRecoveryDialog() {
       ? "Enter your password to see your recovery code, or generate a new one (the old code then stops working)."
       : "Enter your password to create your recovery code.";
     $("recovery-show-btn").hidden = !hasCode;
-    $("recovery-new-btn").textContent = hasCode ? "Generate new code" : "Create code";
+    $("recovery-new-btn").textContent = hasCode ? "Generate New Code" : "Create Code";
   });
 }
 
@@ -1377,7 +1441,7 @@ async function findAccount(form) {
   $("found-username").textContent = foundAccount.username;
   $("forgot-step1").disabled = true;
   $("forgot-step2").hidden = false;
-  submit.textContent = "Set new password";
+  submit.textContent = "Set New Password";
   form.querySelector(".actions [data-close]").textContent = "Close";
   // Ready to log in with the username, whether or not a new password is set.
   $("login-form").username.value = foundAccount.username;
@@ -1520,7 +1584,7 @@ function updateEditorTotal() {
 function openEditor(plan) {
   editingId = plan ? plan.id : null;
   setError(editor, "");
-  $("editor-title").textContent = plan ? "Edit plan" : "New plan";
+  $("editor-title").textContent = plan ? "Edit Plan" : "New Plan";
   editor.salary.value = plan ? plan.salary.toLocaleString("en-IN") : "";
   editor.name.value = plan ? plan.name : "";
   editor.plan_date.value = plan && plan.plan_date ? plan.plan_date : todayISO();

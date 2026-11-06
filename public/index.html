@@ -23,14 +23,13 @@
 
   <!-- ===== Login / Register ===== -->
   <main id="auth-view" class="auth" hidden>
-    <button type="button" class="theme-btn theme-btn-floating" data-theme-toggle></button>
     <div class="auth-card">
       <div class="brand brand-lg"><span class="logo">₹</span> Salary Manager</div>
 
       <div class="auth-forms" id="auth-forms">
         <form id="login-form" class="stack" autocomplete="on" aria-labelledby="login-title">
           <div class="auth-heading">
-            <h1 id="login-title">Welcome back</h1>
+            <h1 id="login-title">Welcome Back</h1>
             <p class="muted">Log in to see your salary plans.</p>
           </div>
           <label>Username
@@ -42,23 +41,23 @@
             </span>
           </label>
           <div class="row-end">
-            <button type="button" class="link-btn" id="forgot-btn">Forgot username or password?</button>
+            <button type="button" class="link-btn" id="forgot-btn">Forgot Username or Password?</button>
           </div>
           <p class="form-error" role="alert" hidden></p>
-          <button type="submit" class="btn btn-primary btn-block">Log in</button>
-          <p class="auth-switch">New here? <button type="button" class="link-btn" data-switch-to="register">Create an account</button></p>
+          <button type="submit" class="btn btn-primary btn-block">Log In</button>
+          <p class="auth-switch">New here? <button type="button" class="link-btn" data-switch-to="register">Create an Account</button></p>
         </form>
 
         <form id="register-form" class="stack" autocomplete="off" aria-labelledby="register-title" hidden>
           <div class="auth-heading">
-            <h1 id="register-title">Create your account</h1>
+            <h1 id="register-title">Create Your Account</h1>
             <p class="muted">Start planning how every salary is split.</p>
           </div>
           <div class="name-row">
-            <label>First name
+            <label>First Name
               <input name="first_name" autocomplete="given-name" maxlength="50" required>
             </label>
-            <label>Last name
+            <label>Last Name
               <input name="last_name" autocomplete="family-name" maxlength="50" required>
             </label>
           </div>
@@ -74,7 +73,7 @@
               <span class="strength" id="strength-meter" data-score="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
               <span class="hint" id="strength-hint">At least 8 characters.</span>
             </label>
-            <label>Confirm password
+            <label>Confirm Password
               <span class="password-field">
                 <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
               </span>
@@ -82,8 +81,8 @@
             </label>
           </div>
           <p class="form-error" role="alert" hidden></p>
-          <button type="submit" class="btn btn-primary btn-block">Create account</button>
-          <p class="auth-switch">Already have an account? <button type="button" class="link-btn" data-switch-to="login">Log in</button></p>
+          <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+          <p class="auth-switch">Already have an account? <button type="button" class="link-btn" data-switch-to="login">Log In</button></p>
         </form>
       </div>
     </div>
@@ -94,7 +93,7 @@
     <header class="topbar">
       <div class="topbar-left">
         <!-- Phones only: opens My plans as a slide-in drawer -->
-        <button type="button" class="menu-btn" id="menu-btn" aria-label="Open my plans" title="My plans"
+        <button type="button" class="menu-btn" id="menu-btn" aria-label="Open My Plans" title="My Plans"
           aria-controls="plans-drawer" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
@@ -103,11 +102,11 @@
       <!-- Centre of the top bar: the @username -->
       <span class="topbar-handle" id="top-handle"></span>
       <div class="user">
-        <button type="button" class="profile-btn" id="profile-btn" title="Profile" aria-label="Open profile">
+        <button type="button" class="profile-btn" id="profile-btn" title="Profile" aria-label="Open Profile">
           <span class="avatar" id="user-avatar"></span>
         </button>
         <!-- Phones only: replaces the avatar; opens Profile / Create plan / Log out -->
-        <button type="button" class="more-btn" id="more-btn" aria-label="More options" title="More options"
+        <button type="button" class="more-btn" id="more-btn" aria-label="More Options" title="More Options"
           aria-haspopup="menu" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
         </button>
@@ -115,25 +114,32 @@
     </header>
 
     <main class="layout">
-      <aside class="sidebar" id="plans-drawer" aria-label="My plans">
-        <div class="sidebar-head">
+      <aside class="sidebar" id="plans-drawer" aria-label="My Plans">
+        <!-- [search] ..... My Plans ..... [+] (laptop) / [x] (phone). The search box grows out of
+             the search button to the right, up to the button on the other side. -->
+        <div class="sidebar-head" id="sidebar-head">
+          <button type="button" class="head-btn search-btn" id="search-btn" title="Search Plans"
+            aria-label="Search Plans" aria-controls="plan-search" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </button>
+          <input type="search" class="plan-search" id="plan-search" placeholder="Search Plans"
+            aria-label="Search Plans" autocomplete="off" tabindex="-1">
           <div class="sidebar-title">
-            <h2>My plans</h2>
+            <h2>My Plans</h2>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" id="new-plan-btn" title="New plan" aria-label="New plan">
+          <button type="button" class="btn btn-primary btn-sm" id="new-plan-btn" title="New Plan" aria-label="New Plan">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            <span class="btn-label"><span class="desktop-only">New</span><span class="phone-only">Create plan</span></span>
           </button>
           <button type="button" class="btn btn-danger-ghost btn-sm" id="bulk-delete-btn" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
             <span>Delete (<span id="bulk-delete-count">00</span>)</span>
           </button>
-          <button type="button" class="icon-btn drawer-close" id="drawer-close" aria-label="Close my plans" title="Close">✕</button>
+          <button type="button" class="icon-btn drawer-close" id="drawer-close" aria-label="Close My Plans" title="Close">✕</button>
         </div>
         <ul id="plan-list" class="plan-list"></ul>
         <div id="empty-list" class="empty-list" hidden>
           <p>No plans yet. Create your first salary split, or start from an example.</p>
-          <button type="button" class="btn btn-secondary btn-sm" id="import-btn">Import example plan</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="import-btn">Import Example Plan</button>
         </div>
       </aside>
 
@@ -152,7 +158,7 @@
           <!-- Phones only: the create button lives here instead of in the plans drawer -->
           <button type="button" class="btn btn-primary phone-only welcome-create" id="welcome-new-btn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            Create a plan
+            Create a Plan
           </button>
         </div>
 
@@ -174,10 +180,10 @@
                 <h1 id="plan-title"></h1>
               </div>
               <div class="actions">
-                <button type="button" class="btn btn-outline" id="edit-btn" title="Edit plan" aria-label="Edit plan">
+                <button type="button" class="btn btn-outline" id="edit-btn" title="Edit Plan" aria-label="Edit Plan">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
-                <button type="button" class="btn btn-danger-ghost" id="delete-btn" title="Delete plan" aria-label="Delete plan">
+                <button type="button" class="btn btn-danger-ghost" id="delete-btn" title="Delete Plan" aria-label="Delete Plan">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
                 </button>
               </div>
@@ -211,7 +217,7 @@
             </div>
 
             <div class="card card-bank">
-              <h2>By bank</h2>
+              <h2>By Bank</h2>
               <div class="summary" id="bank-summary"></div>
             </div>
           </div>
@@ -226,12 +232,12 @@
             <!-- Theme and log out: icon buttons in the card's top-right corner -->
             <div class="profile-corner">
               <button type="button" class="theme-btn" data-theme-toggle></button>
-              <button type="button" class="theme-btn profile-logout" id="profile-logout-btn" title="Log out" aria-label="Log out">
+              <button type="button" class="theme-btn profile-logout" id="profile-logout-btn" title="Log Out" aria-label="Log Out">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
               </button>
             </div>
-            <button type="button" class="avatar-edit" id="avatar-edit-btn" aria-label="Change profile photo"
-              title="Change profile photo" aria-haspopup="menu" aria-expanded="false">
+            <button type="button" class="avatar-edit" id="avatar-edit-btn" aria-label="Change Profile Photo"
+              title="Change Profile Photo" aria-haspopup="menu" aria-expanded="false">
               <span class="avatar avatar-lg" id="profile-avatar"></span>
               <span class="avatar-edit-badge" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
@@ -243,47 +249,47 @@
               <h1 id="profile-greeting"><span class="desktop-only">Hello, </span><span id="profile-fullname"></span><span class="desktop-only"> 👋</span></h1>
               <p class="profile-handle" id="profile-handle"></p>
               <!-- Shown when no first / last name is saved yet: the heading falls back to the username -->
-              <button type="button" class="link-btn add-name" id="add-name-btn" hidden>Add your name</button>
+              <button type="button" class="link-btn add-name" id="add-name-btn" hidden>Add Your Name</button>
             </div>
           </div>
 
           <dl class="profile-details">
-            <div><dt>Account created</dt><dd id="pd-created">—</dd></div>
+            <div><dt>Account Created</dt><dd id="pd-created">—</dd></div>
             <div>
-              <dt>Recovery code</dt>
+              <dt>Recovery Code</dt>
               <dd class="pd-recovery">
                 <span id="pd-recovery">—</span>
                 <!-- Asks for the password, then shows the code right here -->
-                <button type="button" class="reveal-btn" id="recovery-eye" aria-label="Show recovery code"
-                  title="Show recovery code" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <button type="button" class="reveal-btn" id="recovery-eye" aria-label="Show Recovery Code"
+                  title="Show Recovery Code" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
                 <!-- Copy: only while the code is shown -->
-                <button type="button" class="reveal-btn" id="recovery-copy" aria-label="Copy recovery code"
-                  title="Copy recovery code" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                <button type="button" class="reveal-btn" id="recovery-copy" aria-label="Copy Recovery Code"
+                  title="Copy Recovery Code" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
               </dd>
             </div>
           </dl>
 
           <div class="notice" id="recovery-notice" hidden>
             <span>You don't have a recovery code yet. Without one you cannot reset your password if you forget it.</span>
-            <button type="button" class="btn btn-secondary btn-sm" id="recovery-notice-btn">Create code</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="recovery-notice-btn">Create Code</button>
           </div>
 
           <div class="profile-actions">
             <button type="button" class="btn btn-outline" id="open-name-btn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-              Edit name
+              Edit Name
             </button>
             <button type="button" class="btn btn-outline" id="open-recovery-btn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8"/><path d="m17 6 3 3"/><path d="m15 8 2 2"/></svg>
-              Recovery code
+              Recovery Code
             </button>
             <button type="button" class="btn btn-outline" id="open-username-btn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-              Change username
+              Change Username
             </button>
             <button type="button" class="btn btn-outline" id="open-password-btn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-              Change password
+              Change Password
             </button>
           </div>
         </div>
@@ -291,7 +297,7 @@
         <!-- Plan editor -->
         <form id="editor" class="card editor" autocomplete="off" hidden>
           <div class="editor-head">
-            <h1 id="editor-title">New plan</h1>
+            <h1 id="editor-title">New Plan</h1>
             <div class="actions">
               <button type="button" class="btn btn-ghost" id="cancel-btn" title="Cancel" aria-label="Cancel">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -303,6 +309,8 @@
               </button>
             </div>
           </div>
+          <!-- Everything under the title bar scrolls; the title and Cancel / Save stay put -->
+          <div class="editor-body">
           <div class="editor-meta">
             <label class="editor-meta-full">
               <span>Plan Name <span class="optional">(optional)</span></span>
@@ -311,11 +319,11 @@
             <label>Date
               <input name="plan_date" type="date" readonly tabindex="-1" title="Set automatically when the plan is created">
             </label>
-            <label>Salary amount (₹)
+            <label>Salary Amount (₹)
               <input name="salary" inputmode="numeric" placeholder="e.g. 14,800" required>
             </label>
             <label>
-              <span>Other amount (₹) <span class="optional">(optional)</span></span>
+              <span>Other Amount (₹) <span class="optional">(optional)</span></span>
               <input name="other_amount" inputmode="numeric" placeholder="e.g. 2,000">
             </label>
           </div>
@@ -325,10 +333,11 @@
             <span>Purpose</span><span>Category</span><span>Bank</span><span>Amount</span><span></span>
           </div>
           <div id="editor-rows" class="rows"></div>
-          <button type="button" class="btn btn-outline btn-sm" id="add-row-btn">+ Add line</button>
+          <button type="button" class="btn btn-outline btn-sm" id="add-row-btn">+ Add Line</button>
 
           <div class="editor-total" id="editor-total"></div>
           <p class="form-error" hidden></p>
+          </div>
         </form>
       </section>
     </main>
@@ -339,7 +348,7 @@
   <dialog id="new-code-dialog" class="modal" aria-labelledby="new-code-title">
     <form id="new-code-form" class="stack" autocomplete="off">
       <div class="modal-head">
-        <h2 id="new-code-title">Save your recovery code</h2>
+        <h2 id="new-code-title">Save Your Recovery Code</h2>
       </div>
       <p class="note">📝 <strong>Note down this code and keep it somewhere safe.</strong> It is the only way to
         reset your password if you forget it. Anyone with this code and your username can change your password.</p>
@@ -364,12 +373,12 @@
   <dialog id="recovery-dialog" class="modal" aria-labelledby="recovery-dialog-title">
     <form id="recovery-form" class="stack" autocomplete="off">
       <div class="modal-head">
-        <h2 id="recovery-dialog-title">Recovery code</h2>
+        <h2 id="recovery-dialog-title">Recovery Code</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
       <fieldset class="fields stack">
         <p class="muted small" id="recovery-intro"></p>
-        <label>Current password
+        <label>Current Password
           <input name="current" type="password" autocomplete="current-password" required>
         </label>
       </fieldset>
@@ -397,7 +406,7 @@
   <dialog id="reveal-dialog" class="modal" aria-labelledby="reveal-dialog-title">
     <form id="reveal-form" class="stack" autocomplete="off">
       <div class="modal-head">
-        <h2 id="reveal-dialog-title">Show recovery code</h2>
+        <h2 id="reveal-dialog-title">Show Recovery Code</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
       <fieldset class="fields stack">
@@ -412,7 +421,7 @@
       <p class="form-success" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">Show code</button>
+        <button type="submit" class="btn btn-primary">Show Code</button>
       </div>
     </form>
   </dialog>
@@ -420,14 +429,14 @@
   <dialog id="name-dialog" class="modal" aria-labelledby="name-dialog-title">
     <form id="name-form" class="stack" autocomplete="off">
       <div class="modal-head">
-        <h2 id="name-dialog-title">Edit name</h2>
+        <h2 id="name-dialog-title">Edit Name</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
       <fieldset class="fields stack">
-        <label>First name
+        <label>First Name
           <input name="first_name" autocomplete="given-name" maxlength="50" required>
         </label>
-        <label>Last name
+        <label>Last Name
           <input name="last_name" autocomplete="family-name" maxlength="50" required>
         </label>
       </fieldset>
@@ -435,7 +444,7 @@
       <p class="form-success" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">Save name</button>
+        <button type="submit" class="btn btn-primary">Save Name</button>
       </div>
     </form>
   </dialog>
@@ -443,14 +452,14 @@
   <dialog id="forgot-dialog" class="modal" aria-labelledby="forgot-dialog-title">
     <form id="forgot-form" class="stack" autocomplete="off">
       <div class="modal-head">
-        <h2 id="forgot-dialog-title">Forgot username or password</h2>
+        <h2 id="forgot-dialog-title">Forgot Username or Password</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
 
       <!-- Step 1: the recovery code identifies the account -->
       <fieldset class="fields stack" id="forgot-step1">
         <p class="muted small">Enter the recovery code you saved when you created your account.</p>
-        <label>Recovery code
+        <label>Recovery Code
           <input name="code" class="code-input" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" required>
         </label>
       </fieldset>
@@ -458,18 +467,18 @@
       <!-- Step 2: show the account, optionally set a new password -->
       <div class="stack" id="forgot-step2" hidden>
         <dl class="profile-details found-account">
-          <div><dt>First name</dt><dd id="found-first">—</dd></div>
-          <div><dt>Last name</dt><dd id="found-last">—</dd></div>
+          <div><dt>First Name</dt><dd id="found-first">—</dd></div>
+          <div><dt>Last Name</dt><dd id="found-last">—</dd></div>
           <div class="wide"><dt>Username</dt><dd id="found-username">—</dd></div>
         </dl>
         <p class="note">🔒 For security purposes, please create a new password below.
           If you only needed your username, you can close this window.</p>
         <fieldset class="fields stack">
-          <label>New password
+          <label>New Password
             <input name="password" type="password" autocomplete="new-password" minlength="8">
             <span class="hint">At least 8 characters.</span>
           </label>
-          <label>Confirm new password
+          <label>Confirm New Password
             <input name="confirm" type="password" autocomplete="new-password" minlength="8">
           </label>
         </fieldset>
@@ -479,7 +488,7 @@
       <p class="form-success" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary" id="forgot-submit">Find my account</button>
+        <button type="submit" class="btn btn-primary" id="forgot-submit">Find My Account</button>
       </div>
     </form>
   </dialog>
@@ -487,15 +496,15 @@
   <dialog id="username-dialog" class="modal" aria-labelledby="username-dialog-title">
     <form id="username-form" class="stack" autocomplete="off">
       <div class="modal-head">
-        <h2 id="username-dialog-title">Change username</h2>
+        <h2 id="username-dialog-title">Change Username</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
       <fieldset class="fields stack">
-        <label>New username
+        <label>New Username
           <input name="username" autocomplete="username" minlength="3" maxlength="30" required>
           <span class="hint" id="new-username-hint">3–30 letters, numbers, dot, dash or _.</span>
         </label>
-        <label>Current password
+        <label>Current Password
           <input name="current" type="password" autocomplete="current-password" required>
         </label>
       </fieldset>
@@ -503,7 +512,7 @@
       <p class="form-success" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">Update username</button>
+        <button type="submit" class="btn btn-primary">Update Username</button>
       </div>
     </form>
   </dialog>
@@ -511,18 +520,18 @@
   <dialog id="password-dialog" class="modal" aria-labelledby="password-dialog-title">
     <form id="password-form" class="stack" autocomplete="off">
       <div class="modal-head">
-        <h2 id="password-dialog-title">Change password</h2>
+        <h2 id="password-dialog-title">Change Password</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
       <!-- No recovery code yet: it is needed to change the password -->
       <div class="notice" id="pw-no-code" hidden>
         <span>You need a recovery code to change your password. Create one first, keep it safe, then come back here.</span>
-        <button type="button" class="btn btn-secondary btn-sm" id="pw-create-code-btn">Create code</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="pw-create-code-btn">Create Code</button>
       </div>
       <!-- Step 1: verify the recovery code -->
       <fieldset class="fields stack" id="pw-step1">
         <p class="muted small">First verify it's you with your recovery code.</p>
-        <label>Recovery code
+        <label>Recovery Code
           <span class="verify-row">
             <input name="code" class="code-input" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" required>
             <button type="button" class="btn btn-secondary" id="pw-verify-btn">Verify</button>
@@ -532,11 +541,11 @@
       </fieldset>
       <!-- Step 2: unlocked once the code is verified -->
       <fieldset class="fields stack" id="pw-step2" disabled>
-        <label>New password
+        <label>New Password
           <input name="password" type="password" autocomplete="new-password" minlength="8" required>
           <span class="hint">At least 8 characters, different from your current password.</span>
         </label>
-        <label>Confirm new password
+        <label>Confirm New Password
           <input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
         </label>
       </fieldset>
@@ -544,7 +553,7 @@
       <p class="form-success" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary" id="pw-submit-btn">Update password</button>
+        <button type="submit" class="btn btn-primary" id="pw-submit-btn">Update Password</button>
       </div>
     </form>
   </dialog>
@@ -555,7 +564,7 @@
       <select name="category" aria-label="Category"></select>
       <input name="bank" placeholder="Bank / Cash" maxlength="100" aria-label="Bank">
       <input name="amount" inputmode="numeric" placeholder="0" aria-label="Amount" required>
-      <button type="button" class="icon-btn remove" aria-label="Remove line" title="Remove line">✕</button>
+      <button type="button" class="icon-btn remove" aria-label="Remove Line" title="Remove Line">✕</button>
     </div>
   </template>
 
