@@ -628,12 +628,11 @@ input[readonly] {
   min-width: 0;
 }
 
-/* Hamburger, drawer close / footer, three-dot buttons and other phone-only bits (see max-width: 600px). */
+/* Hamburger, drawer close, three-dot buttons and other phone-only bits (see max-width: 600px). */
 .menu-btn,
 .more-btn,
 .row-more,
 .drawer-close,
-.drawer-footer,
 .phone-only {
   display: none;
 }
@@ -2318,19 +2317,16 @@ tfoot .num {
     display: none;
   }
 
-  /* "+ New" becomes a square plus button. */
+  /* Drawer head: a "Create plan" text button (no + icon), centred in the space between
+     "My plans" and the close button (equal gaps on both sides). */
   #new-plan-btn {
-    width: 34px;
     height: 34px;
-    padding: 0;
+    margin: 0 auto;
+    padding: 0 16px;
+    white-space: nowrap;
   }
 
   #new-plan-btn svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  #new-plan-btn .btn-label {
     display: none;
   }
 
@@ -2493,59 +2489,28 @@ tfoot .num {
     overflow-y: auto;
   }
 
-  .sidebar-title {
-    margin-right: auto; /* [My plans .......... + New  ✕] */
+  /* Drawer head: [My plans .... Create plan .... (✕)] */
+  /* A stronger border than usual, so it stands out on the frosted menu
+     (the normal border is almost invisible on it in dark mode). */
+  .drawer-close {
+    border: 1px solid color-mix(in srgb, var(--text) 28%, var(--border));
   }
 
   .drawer-close {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
-    margin-left: 4px;
+    width: 34px;
+    height: 34px;
+    margin-left: 8px;
+    padding: 0;
+    color: var(--muted);
+    background: transparent;
+    border-radius: 10px;
   }
 
-  /* Bottom of the drawer: [☾ Dark mode] [⇥ Log out], side by side. */
-  .drawer-footer {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    flex-shrink: 0;
-    margin-top: auto;
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
-  }
-
-  .drawer-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 11px 12px;
-    font: inherit;
-    font-size: 0.92rem;
-    font-weight: 600;
+  .drawer-close:hover {
     color: var(--text);
     background: var(--field);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    cursor: pointer;
-  }
-
-  .drawer-action svg {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-  }
-
-  .drawer-logout {
-    color: var(--danger);
-    border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
-  }
-
-  .drawer-action:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
   }
 
   .plan-list {
@@ -2594,31 +2559,51 @@ tfoot .num {
     gap: 6px;
   }
 
-  /* Phone tiles: no letter badge, and a shorter card.
-     Fixed Savings
-     ₹3,000      17.9% */
+  /* Phone: each tile is a rounded progress bar with its text inside, one per line.
+     ( Fixed Savings ......... ₹3,000  17.9% )   filled from the left to the share */
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
   .tile-badge {
     display: none;
   }
 
   .tile {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "name name" "amount pct";
-    row-gap: 2px;
-    padding: 7px 10px;
-    border-radius: 10px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "name amount pct";
+    column-gap: 8px;
+    min-height: 32px;
+    padding: 5px 14px;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--tile-color, var(--accent)) 35%, var(--border));
+    border-radius: 999px;
+  }
+
+  .tile:hover {
+    box-shadow: none;
+  }
+
+  /* Fill: soft gradient in the category / bank colour, light enough to read the text on. */
+  .tile::before {
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+      color-mix(in srgb, var(--tile-color, var(--accent)) 45%, var(--surface)),
+      color-mix(in srgb, var(--tile-color, var(--accent)) 25%, var(--surface)));
   }
 
   .tile .name {
-    font-size: 0.8rem;
+    font-size: 0.82rem;
   }
 
   .tile .amount {
-    font-size: 0.95rem;
+    font-size: 0.82rem;
   }
 
   .tile .pct {
-    font-size: 0.75rem;
+    min-width: 3.2em;
+    font-size: 0.72rem;
   }
 
   /* Breakdown: each row becomes two lines, no sideways scrolling.

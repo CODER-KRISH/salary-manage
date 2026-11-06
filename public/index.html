@@ -118,12 +118,11 @@
       <aside class="sidebar" id="plans-drawer" aria-label="My plans">
         <div class="sidebar-head">
           <div class="sidebar-title">
-            <input type="checkbox" id="select-all" class="plan-check" aria-label="Select all plans" title="Select all" hidden>
             <h2>My plans</h2>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="new-plan-btn" title="New plan" aria-label="New plan">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            <span class="btn-label">New</span>
+            <span class="btn-label"><span class="desktop-only">New</span><span class="phone-only">Create plan</span></span>
           </button>
           <button type="button" class="btn btn-danger-ghost btn-sm" id="bulk-delete-btn" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
@@ -135,14 +134,6 @@
         <div id="empty-list" class="empty-list" hidden>
           <p>No plans yet. Create your first salary split, or start from an example.</p>
           <button type="button" class="btn btn-secondary btn-sm" id="import-btn">Import example plan</button>
-        </div>
-        <!-- Phones only: theme and log out live at the bottom of the drawer -->
-        <div class="drawer-footer">
-          <button type="button" class="drawer-action" data-theme-toggle data-label></button>
-          <button type="button" class="drawer-action drawer-logout" id="drawer-logout-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
-            <span>Log out</span>
-          </button>
         </div>
       </aside>
 

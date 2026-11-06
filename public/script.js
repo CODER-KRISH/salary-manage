@@ -421,7 +421,6 @@ async function logOut() {
 }
 
 $("profile-logout-btn").addEventListener("click", logOut);
-$("drawer-logout-btn").addEventListener("click", logOut);
 
 // ---------- Log out when the window is closed ----------
 // sessionStorage lives exactly as long as the browser window/tab (it survives a refresh).
@@ -841,10 +840,6 @@ phoneQuery.addEventListener("change", () => {
 // Normal header: [ ] My plans [+ New]. Ticked: [x] My plans [Delete (N)], with a checkbox on every card.
 function updateSidebarHead() {
   const count = selectedIds.size;
-  const all = $("select-all");
-  all.hidden = plans.length === 0;
-  all.checked = selecting;
-  all.indeterminate = selecting && count < plans.length; // some cards unticked
   $("new-plan-btn").hidden = selecting;
   const del = $("bulk-delete-btn");
   del.hidden = !selecting;
@@ -858,8 +853,6 @@ function setSelecting(on) {
   if (selecting) plans.forEach((p) => selectedIds.add(p.id));
   renderPlanList();
 }
-
-$("select-all").addEventListener("change", (event) => setSelecting(event.target.checked));
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && selecting && !document.querySelector("dialog[open]")) setSelecting(false);
