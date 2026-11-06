@@ -420,7 +420,7 @@ async function logOut() {
   showAuth();
 }
 
-$("logout-btn").addEventListener("click", logOut);
+$("profile-logout-btn").addEventListener("click", logOut);
 $("drawer-logout-btn").addEventListener("click", logOut);
 
 // ---------- Log out when the window is closed ----------
@@ -491,7 +491,7 @@ async function windowWasClosed() {
 
 function setUsername(username) {
   currentUsername = username;
-  $("user-name").textContent = username;
+  $("top-handle").textContent = "@" + username;
   setAvatar(currentAvatar);
 }
 
@@ -595,6 +595,15 @@ function renderPlanList() {
           onclick: () => openPlan(plan.id),
         },
         el("span", { className: "plan-salary", textContent: label }),
+        // Salary above Other, as pills under the total. Salary only: the total already says it all.
+        plan.other_amount
+          ? el(
+              "span",
+              { className: "plan-income" },
+              el("span", { className: "income-chip" }, el("span", { textContent: "Salary" }), el("strong", { textContent: formatINR(plan.salary) })),
+              el("span", { className: "income-chip" }, el("span", { textContent: "Other" }), el("strong", { textContent: formatINR(plan.other_amount) }))
+            )
+          : "",
         el("span", {
           className: "plan-date",
           textContent: plan.plan_date ? plan.plan_date.split("-").reverse().join("-") : "",
@@ -979,10 +988,6 @@ function renderPlan(plan) {
   $("plan-created").textContent = plan.plan_date ? plan.plan_date.split("-").reverse().join("-") : "";
   $("plan-created").dateTime = plan.plan_date || "";
   $("plan-created-wrap").hidden = !plan.plan_date;
-  $("stat-income").textContent = formatINR(plan.salary);
-  $("stat-other").textContent = formatINR(plan.other_amount || 0);
-  // Salary only: the total already says it all, so no chips. With an other amount: show both.
-  $("income-chips").hidden = !plan.other_amount;
 
   // Category tiles (each has its own share bar)
   const byCategory = groupBy(items, "category");
@@ -1048,8 +1053,6 @@ function renderProfile(user) {
   $("profile-fullname").textContent = fullName || user.username;
   $("add-name-btn").hidden = Boolean(fullName);
   $("profile-handle").textContent = "@" + user.username;
-  $("pd-first").textContent = user.first_name || "Not set";
-  $("pd-last").textContent = user.last_name || "Not set";
   $("pd-created").textContent = new Date(user.created_at).toLocaleDateString("en-IN", { dateStyle: "long" });
   hideRecoveryCode(user.has_recovery_code);
   $("recovery-notice").hidden = user.has_recovery_code;
