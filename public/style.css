@@ -1694,6 +1694,7 @@ input[readonly] {
 /* Scroll areas (plans list, centre and right columns, content panel) still scroll
    with the wheel, touch and keyboard, but show no scrollbar. */
 .plan-list,
+.plan-body,
 .plan-scroll,
 .plan-side,
 .content {
@@ -1701,6 +1702,7 @@ input[readonly] {
 }
 
 .plan-list::-webkit-scrollbar,
+.plan-body::-webkit-scrollbar,
 .plan-scroll::-webkit-scrollbar,
 .plan-side::-webkit-scrollbar,
 .content::-webkit-scrollbar {
@@ -1775,7 +1777,7 @@ input[readonly] {
 .card-bank { grid-area: bank; }
 
 /* Narrow: the column wrappers dissolve so their cards join the single column. */
-.plan-main,
+.plan-body,
 .plan-scroll,
 .plan-side {
   display: contents;
@@ -1834,23 +1836,12 @@ input[readonly] {
   #plan-view {
     height: 100%;
     grid-template-columns: minmax(0, 1fr) 320px; /* wide centre, slim progress-bar column */
-    grid-template-areas: "main side";
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "head side" "main side";
     align-items: stretch;
   }
 
   /* Centre: the title bar (name, total, Edit / Delete) stays put; only what's below it scrolls. */
-  .plan-main {
-    grid-area: main;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  .plan-main > .plan-head {
-    flex-shrink: 0;
-  }
 
   .plan-scroll,
   .plan-side {
@@ -1869,7 +1860,7 @@ input[readonly] {
      Breakdown card (title, headings and rows) scrolls under a window with rounded top
      corners, so whatever part of the card is showing still looks like one rounded card. */
   .plan-scroll {
-    flex: 1;
+    grid-area: main;
     clip-path: inset(2px 8px 0 8px round 22px 22px 0 0);
   }
 
@@ -2696,6 +2687,64 @@ tfoot .num {
 
   #plan-view {
     gap: 14px;
+  }
+
+  /* Plan view on phones, like wide screens: the page doesn't scroll. The title bar
+     (name, total, Edit / Delete) stays put and all three cards scroll under it, inside
+     a window with rounded top corners. */
+  #app-view:has(#plan-view:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  #app-view:has(#plan-view:not([hidden])) .topbar {
+    flex-shrink: 0;
+  }
+
+  .layout:has(#plan-view:not([hidden])) {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    padding-bottom: 0;
+  }
+
+  .content:has(> #plan-view:not([hidden])) {
+    min-height: 0;
+  }
+
+  #plan-view {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    height: 100%;
+  }
+
+  #plan-view .plan-head {
+    flex-shrink: 0;
+    margin-bottom: 12px;
+  }
+
+  .plan-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    margin: 0 -12px;
+    padding: 0 12px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    clip-path: inset(0 12px 0 12px round 22px 22px 0 0);
+  }
+
+  /* Same order as before: Contributions, Breakdown, By bank. */
+  .card-contrib {
+    order: -1;
   }
 
   .summary {

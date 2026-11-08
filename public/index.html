@@ -164,8 +164,6 @@
 
         <!-- Plan details -->
         <div id="plan-view" hidden>
-          <!-- Centre column on wide screens: fixed title bar, then income + breakdown scroll under it -->
-          <div class="plan-main">
           <!-- Plan name on top, then one row: [total] ... [Edit / Delete icons] -->
           <div class="plan-head">
             <p class="eyebrow">
@@ -190,6 +188,9 @@
             </div>
           </div>
 
+          <!-- Everything under the fixed title bar. Wide screens: Breakdown in the centre column,
+               Contributions / By bank in the third. Phones: one scroll area under the title bar. -->
+          <div class="plan-body">
           <div class="plan-scroll">
           <div class="card card-breakdown">
             <h2>Breakdown</h2>
@@ -207,8 +208,6 @@
           </div>
           </div>
 
-          </div>
-
           <!-- Third column on wide screens: Contributions above By bank -->
           <div class="plan-side">
             <div class="card card-contrib">
@@ -220,6 +219,7 @@
               <h2>By Bank</h2>
               <div class="summary" id="bank-summary"></div>
             </div>
+          </div>
           </div>
         </div>
 
