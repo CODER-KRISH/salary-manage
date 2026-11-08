@@ -1967,6 +1967,30 @@ input[readonly] {
   height: 18px;
 }
 
+/* Laptops and up: plan name on its own line, then [total] [📅 Created date] ... [Edit / Delete].
+   The wrappers dissolve so the date can sit beside the total (phones keep it by the name). */
+@media (min-width: 601px) {
+  .plan-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "name name name" "total date actions";
+    align-items: center;
+    column-gap: 14px;
+    row-gap: 4px;
+  }
+
+  .plan-head .eyebrow,
+  .plan-head .plan-title-row,
+  .plan-head .plan-total {
+    display: contents;
+  }
+
+  .plan-head .eyebrow #plan-name { grid-area: name; }
+  .plan-head h1 { grid-area: total; }
+  .plan-head .plan-created { grid-area: date; justify-self: start; }
+  .plan-head .actions { grid-area: actions; }
+}
+
 .plan-total h1 {
   line-height: 1.15;
 }
@@ -2720,6 +2744,7 @@ tfoot .num {
   #plan-view {
     display: flex;
     flex-direction: column;
+    align-items: stretch; /* the base grid uses start, which would shrink the header and cards */
     gap: 0;
     height: 100%;
   }
