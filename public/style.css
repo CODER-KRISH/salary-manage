@@ -1967,15 +1967,15 @@ input[readonly] {
   height: 18px;
 }
 
-/* Laptops and up: plan name on its own line, then [total] [📅 Created date] ... [Edit / Delete].
-   The wrappers dissolve so the date can sit beside the total (phones keep it by the name). */
-@media (min-width: 601px) {
+/* Phones: plan name on its own line, then [total] [📅 date] ... [Edit / Delete].
+   The wrappers dissolve so the date can sit beside the total (laptops keep it by the name). */
+@media (max-width: 600px) {
   .plan-head {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "name name name" "total date actions";
     align-items: center;
-    column-gap: 14px;
+    column-gap: 10px;
     row-gap: 4px;
   }
 
@@ -2558,23 +2558,22 @@ tfoot .num {
     display: none;
   }
 
-  /* Plan name, then a small dot in the same colour, then the date: AFTER APPRAISAL · 03-11-2026 */
-  .plan-created svg,
+  /* Date beside the total: calendar icon + date; the "Created" word goes to save room. */
   .created-word {
     display: none;
   }
 
-  .plan-head .eyebrow {
-    gap: 8px;
+  .plan-created {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
   }
 
-  .plan-created::before {
-    content: "";
-    width: 4px;
-    height: 4px;
-    margin-right: 3px;
-    border-radius: 50%;
-    background: currentColor;
+  /* Touch screens: no hand cursor anywhere (text fields keep their caret). */
+  *:not(input):not(textarea):not(select),
+  *::before,
+  *::after {
+    cursor: default !important;
   }
 
   /* Profile: Edit name / Change username / Change password are
