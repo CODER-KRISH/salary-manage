@@ -1793,6 +1793,10 @@ input[readonly] {
 #plan-view .plan-head {
   margin: 0;
   padding: 22px 22px 18px;
+  /* The pinned header paints over the card's outline, so it draws the same border on its
+     top and sides; otherwise it looks a pixel wider than the card scrolling under it. */
+  border-radius: 22px 22px 0 0;
+  box-shadow: inset 1px 0 0 var(--border), inset -1px 0 0 var(--border), inset 0 1px 0 var(--border);
 }
 
 .plan-body {
@@ -1834,6 +1838,7 @@ input[readonly] {
     position: sticky;
     top: 63px; /* top bar height */
     z-index: 5;
+    border-radius: 0; /* the card rounds it at rest; square when pinned, so no rows peek past */
     background: var(--card);
   }
 }
@@ -2814,6 +2819,8 @@ tfoot .num {
     flex-shrink: 0;
     margin-bottom: 12px;
     padding: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .plan-body {
