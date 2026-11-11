@@ -234,12 +234,14 @@
           <div class="profile-head">
             <button type="button" class="card-back" id="profile-close-btn" aria-label="Back" title="Back">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+              <span>Back</span>
             </button>
-            <!-- Theme and log out: icon buttons in the card's top-right corner -->
+            <!-- Theme and log out: icon + text buttons in the card's top-right corner -->
             <div class="profile-corner">
-              <button type="button" class="theme-btn" data-theme-toggle></button>
+              <button type="button" class="theme-btn" data-theme-toggle data-label></button>
               <button type="button" class="theme-btn profile-logout" id="profile-logout-btn" title="Log Out" aria-label="Log Out">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                <span>Log Out</span>
               </button>
             </div>
             <button type="button" class="avatar-edit" id="avatar-edit-btn" aria-label="Change Profile Photo"

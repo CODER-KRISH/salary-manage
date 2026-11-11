@@ -908,9 +908,24 @@ input[readonly] {
   gap: 8px;
 }
 
-.profile-corner .theme-btn {
-  width: 36px;
+/* Back, theme and Log Out on the profile card: icon + text. */
+.profile-corner .theme-btn,
+.profile-head .card-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
   height: 36px;
+  padding: 0 12px 0 10px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* No rotate-on-hover for the labelled theme button: it would tilt the text too. */
+.profile-corner .theme-btn:hover {
+  transform: none;
 }
 
 /* Log out: same look as the theme button, without its rotate-on-hover. */
