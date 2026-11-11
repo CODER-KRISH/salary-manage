@@ -1913,6 +1913,15 @@ input[readonly] {
     clip-path: inset(0 8px 0 8px round 22px 22px 0 0);
   }
 
+  /* Breakdown is the card's only section here: a small gap under the Total row. */
+  #plan-view .plan-main .plan-body {
+    padding-bottom: 0;
+  }
+
+  #plan-view .plan-main .card-breakdown {
+    padding-bottom: 4px;
+  }
+
   #plan-view .plan-head {
     position: sticky;
     top: 0;
