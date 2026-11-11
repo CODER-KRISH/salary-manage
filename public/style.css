@@ -1991,6 +1991,24 @@ input[readonly] {
   .plan-head .actions { grid-area: actions; }
 }
 
+/* Tablets / small laptops (the page itself scrolls here): the plan header card stays
+   pinned just under the top bar while the cards below scroll past. A more solid
+   background so the scrolling cards don't show through it. */
+@media (min-width: 601px) and (max-width: 1199px) {
+  #plan-view .plan-head {
+    position: sticky;
+    top: 75px; /* top bar (63px) + 12px */
+    z-index: 5;
+    background: color-mix(in srgb, var(--card) 94%, transparent);
+  }
+}
+
+@media (min-width: 861px) and (max-width: 1199px) {
+  #plan-view .plan-head {
+    top: 79px; /* top bar (67px) + 12px */
+  }
+}
+
 .plan-total h1 {
   line-height: 1.15;
 }
