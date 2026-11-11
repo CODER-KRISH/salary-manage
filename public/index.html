@@ -164,7 +164,10 @@
 
         <!-- Plan details -->
         <div id="plan-view" hidden>
-          <!-- One card: the header (fixed) on top, the scrolling plan content under it. -->
+          <!-- One card: the header (sticky) on top, the plan content under it. On wide screens and
+               phones .plan-center is the scroll window: the whole card moves up in it and the
+               header stays pinned at its top. -->
+          <div class="plan-center">
           <div class="card plan-main">
           <!-- Plan name on top, then one row: [total] ... [Edit / Delete icons] -->
           <div class="plan-head">
@@ -220,6 +223,7 @@
               <h2>By Bank</h2>
               <div class="summary" id="bank-summary"></div>
             </div>
+          </div>
           </div>
           </div>
           </div>

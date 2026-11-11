@@ -1694,6 +1694,7 @@ input[readonly] {
 /* Scroll areas (plans list, centre and right columns, content panel) still scroll
    with the wheel, touch and keyboard, but show no scrollbar. */
 .plan-list,
+.plan-center,
 .plan-body,
 .plan-side,
 .content {
@@ -1701,6 +1702,7 @@ input[readonly] {
 }
 
 .plan-list::-webkit-scrollbar,
+.plan-center::-webkit-scrollbar,
 .plan-body::-webkit-scrollbar,
 .plan-side::-webkit-scrollbar,
 .content::-webkit-scrollbar {
@@ -1776,6 +1778,9 @@ input[readonly] {
 
 #plan-view .plan-main {
   padding: 0;
+  /* Solid, so the pinned header (which must be solid to hide the rows under it) is the
+     same colour as the rest of the card in dark mode too. */
+  background: var(--card);
   overflow: clip; /* rounds the header's corners; not a scroll box, so the header can still stick */
 }
 
@@ -1823,8 +1828,7 @@ input[readonly] {
     position: sticky;
     top: 63px; /* top bar height */
     z-index: 5;
-    background: color-mix(in srgb, var(--card) 96%, transparent);
-    backdrop-filter: blur(14px);
+    background: var(--card);
   }
 }
 
@@ -1886,42 +1890,23 @@ input[readonly] {
     align-items: stretch;
   }
 
-  #plan-view .plan-main {
-    display: flex;
-    flex-direction: column;
+  /* One UI-style scrolling (Samsung Settings): .plan-center is a window with rounded top
+     corners; the whole plan card (natural height) moves up in it, its header stays pinned
+     at the top, and at the end the card's rounded bottom and Total come into view. */
+  .plan-center {
     min-height: 0;
-    margin-bottom: 24px;
+    margin: 0 -8px;
+    padding: 0 8px 24px; /* room for the card's shadow inside the scroll area */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    clip-path: inset(0 8px 0 8px round 22px 22px 0 0);
   }
 
   #plan-view .plan-head {
-    flex-shrink: 0;
-  }
-
-  .plan-body {
-    flex: 1;
-    min-height: 0;
-    padding-bottom: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  /* The Total row stays pinned to the bottom of the card while the rows scroll between
-     it and the header, so the total is always in view. */
-  #plan-view .plan-main .card-breakdown {
-    padding-bottom: 0;
-  }
-
-  .card-breakdown .table-wrap {
-    overflow: visible; /* a scroll box here would stop the Total row sticking to the card */
-  }
-
-  .breakdown-table tfoot td {
     position: sticky;
-    bottom: 0;
-    z-index: 1;
-    padding-bottom: 22px;
+    top: 0;
+    z-index: 5;
     background: var(--card);
-    box-shadow: inset 0 1px 0 var(--border); /* collapsed borders don't stick, so draw the line */
   }
 
   .plan-side {
@@ -2810,27 +2795,28 @@ tfoot .num {
     height: 100%;
   }
 
-  /* The plan card fills the screen: header fixed on top, Contributions / Breakdown /
-     By bank scroll inside the card under it. */
-  #plan-view .plan-main {
+  /* Same scrolling as wide screens: the whole plan card moves up in a window with rounded
+     top corners, its header pinned at the top. */
+  .plan-center {
     flex: 1;
-    display: flex;
-    flex-direction: column;
     min-height: 0;
-    margin-bottom: calc(12px + env(safe-area-inset-bottom));
+    margin: 0 -12px;
+    padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    clip-path: inset(0 12px 0 12px round 22px 22px 0 0);
   }
 
   #plan-view .plan-head {
-    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 5;
     padding: 16px 16px 14px;
+    background: var(--card);
   }
 
   .plan-body {
-    flex: 1;
-    min-height: 0;
     padding: 0 16px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
 
   #plan-view .plan-main .card {
