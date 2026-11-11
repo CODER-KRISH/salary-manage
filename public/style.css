@@ -1781,6 +1781,12 @@ input[readonly] {
   /* Solid, so the pinned header (which must be solid to hide the rows under it) is the
      same colour as the rest of the card in dark mode too. */
   background: var(--card);
+  /* Border drawn as an outline on top of the content instead of a real border, so the
+     header starts at the card's very top edge: a top border above it would scroll away
+     first and make the pinned header slide up a pixel before it sticks. */
+  border: none;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
   overflow: clip; /* rounds the header's corners; not a scroll box, so the header can still stick */
 }
 
