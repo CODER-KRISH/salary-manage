@@ -2876,7 +2876,8 @@ tfoot .num {
 
   /* Breakdown: each row is a single line, no sideways scrolling.
      purpose ...... (bank) ...... amount
-     The category badge is hidden; the bank chip's border takes the category colour. */
+     The category badge is hidden; the bank chip is filled with the bank's colour
+     (same as its By bank tile), with a category-coloured ring. */
   .breakdown-table thead {
     display: none;
   }
@@ -2917,10 +2918,12 @@ tfoot .num {
     display: inline-block;
     max-width: 30vw;
     padding: 2px 9px;
-    border: 1px solid var(--cat, var(--border));
+    background: var(--bank, var(--border));
+    border: 1px solid var(--cat, transparent);
     border-radius: 999px;
     font-size: 0.75rem;
-    color: var(--muted);
+    font-weight: 600;
+    color: #fff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
