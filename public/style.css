@@ -1782,7 +1782,6 @@ input[readonly] {
 #plan-view .plan-head {
   margin: 0;
   padding: 22px 22px 18px;
-  border-bottom: 1px solid var(--border);
 }
 
 .plan-body {
