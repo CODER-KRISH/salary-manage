@@ -1900,8 +1900,28 @@ input[readonly] {
   .plan-body {
     flex: 1;
     min-height: 0;
+    padding-bottom: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  /* The Total row stays pinned to the bottom of the card while the rows scroll between
+     it and the header, so the total is always in view. */
+  #plan-view .plan-main .card-breakdown {
+    padding-bottom: 0;
+  }
+
+  .card-breakdown .table-wrap {
+    overflow: visible; /* a scroll box here would stop the Total row sticking to the card */
+  }
+
+  .breakdown-table tfoot td {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-bottom: 22px;
+    background: var(--card);
+    box-shadow: inset 0 1px 0 var(--border); /* collapsed borders don't stick, so draw the line */
   }
 
   .plan-side {
