@@ -1072,7 +1072,7 @@ function renderPlan(plan) {
     body.append(
       el(
         "tr",
-        { "--i": index, "--cat": cat.color, title: cat.label },
+        { "--i": index, title: cat.label },
         el("td", { textContent: item.purpose }),
         el("td", {}, el("span", { className: "badge", style: { background: cat.color }, textContent: cat.label })),
         el("td", {}, el("span", { className: "bank-chip", "--bank": bankColor(item.bank || "Unspecified"), textContent: item.bank || "—" })),
