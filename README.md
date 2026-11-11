@@ -281,3 +281,128 @@ password protection. Afterwards, put the new password in `DATABASE_URL` in `serv
 `DATABASE_URL`, `SECRET_KEY` and `COOKIE_SECURE=1` are set automatically; tables are created on each start.
 Recovery codes are stored encrypted with a key derived from `SECRET_KEY`: never change it in production,
 or existing codes can no longer be shown (they still work for resetting the password).
+
+---
+
+## Back up and restore the Render database
+
+The free Render PostgreSQL database **expires 30 days after it was created**. After that it stops
+working and, after a short grace period, Render deletes it with all users and plans. The expiry date is
+shown on the database's page in the Render dashboard. Before that date: back the data up, create a new
+free database, restore the backup into it, and point the app at it.
+
+A workspace can only have **one free database at a time**, so the old one has to be deleted before the
+new one can be created. Take the backup and check it (steps 1–4) **before** deleting anything.
+
+The commands below are for Windows PowerShell with PostgreSQL 18 installed locally (see "Run locally",
+step 2). Your local PostgreSQL version must be the **same as or newer than** the Render database's
+version (shown on its **Info** page), or `pg_dump` refuses to run. On macOS / Linux, drop the
+`& "$PG\...exe"` part and run `pg_dump`, `pg_restore` and `psql` directly.
+
+```powershell
+$PG = "C:\Program Files\PostgreSQL\18\bin"     # change 18 to your version
+```
+
+### 1. Copy the old database's External Database URL
+
+Render dashboard → **salary-manager-db** → **Connect** (top right) → **External** tab → copy the
+**External Database URL**. It looks like
+`postgresql://salary_manager:PASSWORD@dpg-xxxx-a.oregon-postgres.render.com/salary_manager`.
+Use the **External** URL from your own computer; the Internal one only works inside Render.
+
+```powershell
+$OLD = "postgresql://salary_manager:PASSWORD@dpg-xxxx-a.oregon-postgres.render.com/salary_manager"
+```
+
+### 2. Make the backup
+
+```powershell
+New-Item -ItemType Directory -Force backups | Out-Null
+$FILE = "backups\salary_manager_$(Get-Date -Format yyyy-MM-dd).dump"
+& "$PG\pg_dump.exe" $OLD --format=custom --no-owner --no-privileges --file $FILE
+```
+- `--format=custom`: one compressed file that `pg_restore` can read.
+- `--no-owner --no-privileges`: the new database gets a different user name, so ownership and grants
+  are left out and the restoring user owns everything.
+
+`backups/` and `*.dump` are in `.gitignore`. The file contains password hashes and encrypted recovery
+codes: keep it private and never commit or share it.
+
+### 3. Check that the backup is complete
+
+List what is inside it (you should see the tables `users`, `plans`, `plan_items`, `recovery_attempts`
+and their `TABLE DATA` entries):
+```powershell
+& "$PG\pg_restore.exe" --list $FILE
+```
+Count the rows in the old database and write the numbers down; you compare them after the restore:
+```powershell
+& "$PG\psql.exe" $OLD -c "SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM plans) AS plans, (SELECT count(*) FROM plan_items) AS plan_items;"
+```
+
+### 4. Optional: test the restore locally
+
+This proves the file works before the old database is gone:
+```powershell
+& "$PG\psql.exe" -U postgres -h localhost -c "CREATE DATABASE salary_restore_test;"
+& "$PG\pg_restore.exe" -U postgres -h localhost -d salary_restore_test --no-owner --no-privileges $FILE
+& "$PG\psql.exe" -U postgres -h localhost -d salary_restore_test -c "SELECT count(*) FROM plans;"
+& "$PG\psql.exe" -U postgres -h localhost -c "DROP DATABASE salary_restore_test;"
+```
+
+### 5. Delete the old database and create the new one
+
+1. Render dashboard → **salary-manager-db** → **Settings** → **Delete Database**.
+   Only do this after steps 2–3 succeeded.
+2. **New → PostgreSQL** and fill in the same values as `render.yaml`, so the Blueprint still matches:
+   - **Name:** `salary-manager-db`
+   - **Database:** `salary_manager`
+   - **User:** `salary_manager`
+   - **Region:** the same region as the web service (otherwise the app cannot use the Internal URL)
+   - **Instance type:** Free
+3. Wait until its status is **Available**, then copy both its **External Database URL** and its
+   **Internal Database URL** (**Connect** button).
+
+```powershell
+$NEW = "postgresql://salary_manager:NEWPASSWORD@dpg-yyyy-a.oregon-postgres.render.com/salary_manager"
+```
+
+### 6. Restore the backup into the new database
+
+```powershell
+& "$PG\pg_restore.exe" --dbname $NEW --no-owner --no-privileges --clean --if-exists $FILE
+```
+`--clean --if-exists` drops any tables that already exist first (for example if the app already started
+on the new database and created empty tables), so the restore does not fail on "already exists". On a
+brand-new database you may see a few harmless "does not exist" notices.
+
+Check the counts match step 3:
+```powershell
+& "$PG\psql.exe" $NEW -c "SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM plans) AS plans, (SELECT count(*) FROM plan_items) AS plan_items;"
+```
+The backup also restores the ID counters, so new plans and users continue numbering after the existing ones.
+
+### 7. Point the app at the new database
+
+Render dashboard → **salary-manager** (the web service) → **Environment** → edit **DATABASE_URL** →
+paste the new database's **Internal Database URL** → **Save Changes**. Render redeploys the app.
+
+- Do **not** change `SECRET_KEY`. Recovery codes are encrypted with it; with a new key the restored
+  codes can no longer be shown.
+- On start the app runs `schema.sql`, which only creates missing tables (`CREATE TABLE IF NOT EXISTS`),
+  so the restored data is left as it is.
+
+### 8. Check the live app
+
+Open https://salary-manager-k9nu.onrender.com/, log in with an existing account and check that the plans
+are there. Then add a reminder for the new expiry date (30 days from today) to repeat this.
+
+### Restore into a local database instead
+
+To work with production data locally, restore into the local database from "Run locally":
+```powershell
+& "$PG\pg_restore.exe" -U postgres -h localhost -d salary_manager --no-owner --no-privileges --clean --if-exists $FILE
+```
+This **replaces** the local `users`, `plans` and `plan_items` tables. The local `server/.env` must use
+the same `SECRET_KEY` as Render for the restored recovery codes to be shown; logins and passwords work
+either way.

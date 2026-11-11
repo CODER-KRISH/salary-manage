@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 server/.env
+
+# Database backups (contain password hashes and recovery codes: never commit)
+backups/
+*.dump
