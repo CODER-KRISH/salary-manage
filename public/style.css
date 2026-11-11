@@ -2801,32 +2801,42 @@ tfoot .num {
     height: 100%;
   }
 
-  /* Same scrolling as wide screens: the whole plan card moves up in a window with rounded
-     top corners, its header pinned at the top. */
-  .plan-center {
+  /* Phones keep the earlier layout: the header (name, total, Edit / Delete) is plain, not
+     part of a card, and stays put; Contributions, Breakdown and By bank are separate cards
+     scrolling under it in a window with rounded top corners. The plan card's wrappers
+     dissolve so the header and the scroll area sit straight in #plan-view. */
+  .plan-center,
+  #plan-view .plan-main {
+    display: contents;
+  }
+
+  #plan-view .plan-head {
+    flex-shrink: 0;
+    margin-bottom: 12px;
+    padding: 0;
+  }
+
+  .plan-body {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
     min-height: 0;
     margin: 0 -12px;
-    padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+    padding: 0 12px calc(16px + env(safe-area-inset-bottom));
     overflow-y: auto;
     overscroll-behavior: contain;
     clip-path: inset(0 12px 0 12px round 22px 22px 0 0);
   }
 
-  #plan-view .plan-head {
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    padding: 16px 16px 14px;
-    background: var(--card);
-  }
-
-  .plan-body {
-    padding: 0 16px;
-  }
-
+  /* Each section is its own card again. */
   #plan-view .plan-main .card {
-    padding: 16px 0;
+    padding: 16px;
+    background: color-mix(in srgb, var(--card) var(--card-alpha), transparent);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
   }
 
   .summary {
