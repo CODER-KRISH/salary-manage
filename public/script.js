@@ -1072,10 +1072,10 @@ function renderPlan(plan) {
     body.append(
       el(
         "tr",
-        { "--i": index },
+        { "--i": index, "--cat": cat.color, title: cat.label },
         el("td", { textContent: item.purpose }),
         el("td", {}, el("span", { className: "badge", style: { background: cat.color }, textContent: cat.label })),
-        el("td", { textContent: item.bank || "—" }),
+        el("td", {}, el("span", { className: "bank-chip", textContent: item.bank || "—" })),
         el("td", { className: "num", textContent: formatINR(item.amount) })
       )
     );
