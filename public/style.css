@@ -1792,7 +1792,7 @@ input[readonly] {
 
 #plan-view .plan-head {
   margin: 0;
-  padding: 22px 22px 18px;
+  padding: 22px 22px 6px; /* the first section's own 20px top padding gives the gap below */
   /* The pinned header paints over the card's outline, so it draws the same border on its
      top and sides; otherwise it looks a pixel wider than the card scrolling under it. */
   border-radius: 22px 22px 0 0;
