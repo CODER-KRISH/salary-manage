@@ -866,6 +866,20 @@ $("avatar-edit-btn").addEventListener("click", () => {
   openPopMenu($("avatar-edit-btn"), items);
 });
 
+// ---------- Plan view: Contributions / By bank placement ----------
+// Wide screens: their own column beside the plan card. Narrower: inside the plan card,
+// so they scroll under its fixed header together with the Breakdown.
+const wideQuery = window.matchMedia("(min-width: 1200px)");
+const planSide = document.querySelector(".plan-side");
+
+function placePlanSide() {
+  const target = wideQuery.matches ? $("plan-view") : document.querySelector(".plan-main .plan-body");
+  if (planSide.parentElement !== target) target.appendChild(planSide);
+}
+
+wideQuery.addEventListener("change", placePlanSide);
+placePlanSide();
+
 // ---------- Phone: My plans drawer ----------
 // On phones the plans list is a slide-in drawer opened by the hamburger in the top bar.
 const phoneQuery = window.matchMedia("(max-width: 600px)");

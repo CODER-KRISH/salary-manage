@@ -1695,7 +1695,6 @@ input[readonly] {
    with the wheel, touch and keyboard, but show no scrollbar. */
 .plan-list,
 .plan-body,
-.plan-scroll,
 .plan-side,
 .content {
   scrollbar-width: none;
@@ -1703,7 +1702,6 @@ input[readonly] {
 
 .plan-list::-webkit-scrollbar,
 .plan-body::-webkit-scrollbar,
-.plan-scroll::-webkit-scrollbar,
 .plan-side::-webkit-scrollbar,
 .content::-webkit-scrollbar {
   display: none;
@@ -1761,35 +1759,84 @@ input[readonly] {
   animation: toast-out 0.25s var(--ease) forwards;
 }
 
-/* Plan view: head and income across the top, then
-   [ Breakdown ][ Contributions / By bank ] on wide screens, one column otherwise. */
+/* Plan view: one card with the header (name, total, Edit / Delete) on top and the plan
+   content under it, divided by a line. Only the content moves; the header stays put.
+   Wide screens: [ plan card (Breakdown) ][ Contributions / By bank ]. Narrower: everything
+   in the plan card (script.js moves .plan-side in and out of it). */
 #plan-view {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "head" "contrib" "breakdown" "bank";
   gap: 20px;
   align-items: start;
 }
 
-#plan-view .plan-head { grid-area: head; }
-.card-breakdown { grid-area: breakdown; }
-.card-contrib { grid-area: contrib; }
-.card-bank { grid-area: bank; }
-
-/* Narrow: the column wrappers dissolve so their cards join the single column. */
-.plan-body,
-.plan-scroll,
-.plan-side {
-  display: contents;
-}
-
-#plan-view .card,
-#plan-view .plan-head {
+#plan-view .card {
   margin: 0;
 }
 
+#plan-view .plan-main {
+  padding: 0;
+  overflow: clip; /* rounds the header's corners; not a scroll box, so the header can still stick */
+}
+
+#plan-view .plan-head {
+  margin: 0;
+  padding: 22px 22px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.plan-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0 22px 4px;
+}
+
+/* Sections inside the plan card are flat: no card of their own. */
+#plan-view .plan-main .card {
+  padding: 20px 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* Narrower than wide: Contributions, Breakdown, By bank inside the card, divided by lines. */
+@media (max-width: 1199px) {
+  .plan-side {
+    display: contents;
+  }
+
+  .card-contrib {
+    order: -1;
+  }
+
+  #plan-view .plan-main .card-contrib,
+  #plan-view .plan-main .card-breakdown {
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* Tablets / small laptops (the page itself scrolls here): the header sticks just under the
+   top bar until the end of the card, so it stays put while the plan scrolls under it. */
+@media (min-width: 601px) and (max-width: 1199px) {
+  #plan-view .plan-head {
+    position: sticky;
+    top: 63px; /* top bar height */
+    z-index: 5;
+    background: color-mix(in srgb, var(--card) 96%, transparent);
+    backdrop-filter: blur(14px);
+  }
+}
+
+@media (min-width: 861px) and (max-width: 1199px) {
+  #plan-view .plan-head {
+    top: 67px;
+  }
+}
+
 /* Wide screens: a fixed-height dashboard. The page itself doesn't scroll:
-   plans list (own scroll) | centre: fixed title bar + main scroll | contributions + banks (own scroll). */
+   plans list (own scroll) | plan card: fixed header + scrolling Breakdown | contributions + banks (own scroll). */
 @media (min-width: 1200px) {
   #app-view {
     display: flex;
@@ -1836,14 +1883,28 @@ input[readonly] {
   #plan-view {
     height: 100%;
     grid-template-columns: minmax(0, 1fr) 320px; /* wide centre, slim progress-bar column */
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "head side" "main side";
+    grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
   }
 
-  /* Centre: the title bar (name, total, Edit / Delete) stays put; only what's below it scrolls. */
+  #plan-view .plan-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-bottom: 24px;
+  }
 
-  .plan-scroll,
+  #plan-view .plan-head {
+    flex-shrink: 0;
+  }
+
+  .plan-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   .plan-side {
     display: flex;
     flex-direction: column;
@@ -1851,25 +1912,9 @@ input[readonly] {
     min-width: 0;
     min-height: 0;
     margin: 0 -8px;
-    padding: 2px 8px 24px; /* room for card shadows inside the scroll area */
+    padding: 0 8px 24px; /* room for card shadows inside the scroll area */
     overflow-y: auto;
     overscroll-behavior: contain;
-  }
-
-  /* One UI-style scrolling (Samsung Settings): the plan header stays put and the whole
-     Breakdown card (title, headings and rows) scrolls under a window with rounded top
-     corners, so whatever part of the card is showing still looks like one rounded card. */
-  .plan-scroll {
-    grid-area: main;
-    clip-path: inset(2px 8px 0 8px round 22px 22px 0 0);
-  }
-
-  .card-breakdown {
-    flex-shrink: 0;
-  }
-
-  .plan-side {
-    grid-area: side;
   }
 }
 
@@ -1989,24 +2034,6 @@ input[readonly] {
   .plan-head h1 { grid-area: total; }
   .plan-head .plan-created { grid-area: date; justify-self: start; }
   .plan-head .actions { grid-area: actions; }
-}
-
-/* Tablets / small laptops (the page itself scrolls here): the plan header card stays
-   pinned just under the top bar while the cards below scroll past. A more solid
-   background so the scrolling cards don't show through it. */
-@media (min-width: 601px) and (max-width: 1199px) {
-  #plan-view .plan-head {
-    position: sticky;
-    top: 75px; /* top bar (63px) + 12px */
-    z-index: 5;
-    background: color-mix(in srgb, var(--card) 94%, transparent);
-  }
-}
-
-@media (min-width: 861px) and (max-width: 1199px) {
-  #plan-view .plan-head {
-    top: 79px; /* top bar (67px) + 12px */
-  }
 }
 
 .plan-total h1 {
@@ -2730,9 +2757,7 @@ tfoot .num {
     gap: 14px;
   }
 
-  /* Plan view on phones, like wide screens: the page doesn't scroll. The title bar
-     (name, total, Edit / Delete) stays put and all three cards scroll under it, inside
-     a window with rounded top corners. */
+  /* Plan view on phones, like wide screens: the page doesn't scroll. */
   #app-view:has(#plan-view:not([hidden])) {
     display: flex;
     flex-direction: column;
@@ -2761,32 +2786,36 @@ tfoot .num {
   #plan-view {
     display: flex;
     flex-direction: column;
-    align-items: stretch; /* the base grid uses start, which would shrink the header and cards */
+    align-items: stretch; /* the base grid uses start, which would shrink the card */
     gap: 0;
     height: 100%;
   }
 
+  /* The plan card fills the screen: header fixed on top, Contributions / Breakdown /
+     By bank scroll inside the card under it. */
+  #plan-view .plan-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+
   #plan-view .plan-head {
     flex-shrink: 0;
-    margin-bottom: 12px;
+    padding: 16px 16px 14px;
   }
 
   .plan-body {
     flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
     min-height: 0;
-    margin: 0 -12px;
-    padding: 0 12px calc(16px + env(safe-area-inset-bottom));
+    padding: 0 16px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    clip-path: inset(0 12px 0 12px round 22px 22px 0 0);
   }
 
-  /* Same order as before: Contributions, Breakdown, By bank. */
-  .card-contrib {
-    order: -1;
+  #plan-view .plan-main .card {
+    padding: 16px 0;
   }
 
   .summary {

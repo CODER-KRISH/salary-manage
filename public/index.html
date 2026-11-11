@@ -164,8 +164,10 @@
 
         <!-- Plan details -->
         <div id="plan-view" hidden>
+          <!-- One card: the header (fixed) on top, the scrolling plan content under it. -->
+          <div class="card plan-main">
           <!-- Plan name on top, then one row: [total] ... [Edit / Delete icons] -->
-          <div class="plan-head card">
+          <div class="plan-head">
             <p class="eyebrow">
               <span id="plan-name"></span>
               <span class="plan-created" id="plan-created-wrap">
@@ -188,10 +190,10 @@
             </div>
           </div>
 
-          <!-- Everything under the fixed title bar. Wide screens: Breakdown in the centre column,
-               Contributions / By bank in the third. Phones: one scroll area under the title bar. -->
+          <!-- Everything under the fixed header, inside the same card. Wide screens: only the
+               Breakdown (Contributions / By bank get their own column; script.js moves .plan-side
+               out of the card there). Narrower: Contributions, Breakdown, By bank. -->
           <div class="plan-body">
-          <div class="plan-scroll">
           <div class="card card-breakdown">
             <h2>Breakdown</h2>
             <div class="table-wrap">
@@ -206,7 +208,6 @@
               </table>
             </div>
           </div>
-          </div>
 
           <!-- Third column on wide screens: Contributions above By bank -->
           <div class="plan-side">
@@ -219,6 +220,7 @@
               <h2>By Bank</h2>
               <div class="summary" id="bank-summary"></div>
             </div>
+          </div>
           </div>
           </div>
         </div>
