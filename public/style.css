@@ -2875,7 +2875,8 @@ tfoot .num {
   }
 
   /* Breakdown: each row is a single line, no sideways scrolling.
-     purpose ...... (bank) ...... amount
+     purpose (bank) ............ amount
+     The bank chip sits right after the purpose; the amount is pushed to the right edge.
      The category badge is hidden; the bank chip is filled with the bank's colour
      (same as its By bank tile). */
   .breakdown-table thead {
@@ -2884,7 +2885,7 @@ tfoot .num {
 
   .breakdown-table tbody tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, max-content) auto minmax(max-content, 1fr);
     align-items: center;
     column-gap: 10px;
     padding: 9px 4px;
@@ -2912,6 +2913,7 @@ tfoot .num {
 
   .breakdown-table tbody td:nth-child(4) {
     font-weight: 700;
+    text-align: right;
   }
 
   .breakdown-table .bank-chip {
