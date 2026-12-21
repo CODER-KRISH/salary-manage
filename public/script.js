@@ -418,6 +418,8 @@ async function logOut() {
   currentPlan = null;
   accounts = [];
   currentAccount = null;
+  accountsLoaded = false;
+  accountsLoadId++; // drop any account load still in flight for the old login
   showAuthForm("login");
   showAuth();
 }
@@ -523,6 +525,7 @@ async function startApp(username) {
   // Profile in the background: the photo for the top bar, and the details the dialogs use.
   api("/api/profile").then(renderProfile).catch(() => {});
   await loadPlans();
+  prefetchAccounts();
 }
 
 function showPanel(name) {
@@ -953,8 +956,7 @@ document.querySelectorAll("[data-section-tab]").forEach((tab) =>
     const accountsOn = document.body.classList.contains("section-accounts");
     if ((tab.dataset.sectionTab === "accounts") === accountsOn) return;
     if (tab.dataset.sectionTab === "accounts") {
-      showPanel("accounts");
-      await loadAccounts(currentAccount && currentAccount.id);
+      await showAccountsSection();
     } else {
       showPanel(currentPlan ? "plan" : "welcome");
     }
@@ -1631,10 +1633,20 @@ const ENTRY_TYPES = {
   TR_IN: { label: "Transfer in", short: "Transfer in", sign: "+", className: "transfer", prefix: "From" },
 };
 
+let accountsLoaded = false; // true once the accounts have been fetched for this login
+let accountsLoadId = 0;     // only the newest load may render, so a slow old response can't overwrite it
+
+// Switching to Bank Accounts: show what we already have at once (it was prefetched after login),
+// so the panel animates in with its content, then refresh it quietly in the background.
+function showAccountsSection(accountId) {
+  if (accountsLoaded) renderAccounts();
+  showPanel("accounts");
+  return loadAccounts(accountId || (currentAccount && currentAccount.id));
+}
+
 async function openAccounts({ accountId } = {}) {
   closeDrawer();
-  showPanel("accounts");
-  await loadAccounts(accountId || (currentAccount && currentAccount.id));
+  await showAccountsSection(accountId);
 }
 
 function backToPlans() {
@@ -1642,17 +1654,52 @@ function backToPlans() {
   showPanel(currentPlan ? "plan" : "welcome");
 }
 
-async function loadAccounts(selectId) {
+async function loadAccounts(selectId, { silent = false } = {}) {
+  const loadId = ++accountsLoadId;
+  const stale = () => loadId !== accountsLoadId;
+  const report = (message) => silent || toast(message);
+  let list;
+  let detail = null;
+  let failed = false;
   try {
-    accounts = (await api("/api/accounts")).accounts;
+    // The list and the selected account's entries are fetched together, not one after the other.
+    const [listRes, detailRes] = await Promise.all([
+      api("/api/accounts"),
+      selectId ? api(`/api/accounts/${selectId}`).catch(() => null) : null,
+    ]);
+    list = listRes.accounts;
+    detail = detailRes;
   } catch (err) {
-    toast(err.message);
-    accounts = [];
+    if (stale()) return;
+    report(err.message);
+    failed = true;
+    list = accountsLoaded ? accounts : [];
   }
-  const keep = accounts.find((a) => a.id === selectId) || accounts[0];
-  if (keep) await selectAccount(keep.id, { quiet: true });
-  else currentAccount = null;
-  renderAccounts();
+  if (stale()) return;
+  const keep = list.find((a) => a.id === selectId) || list[0];
+  if (keep && (!detail || detail.id !== keep.id)) {
+    try {
+      detail = await api(`/api/accounts/${keep.id}`);
+    } catch (err) {
+      if (stale()) return;
+      report(err.message);
+      detail = currentAccount && currentAccount.id === keep.id ? currentAccount : null;
+    }
+    if (stale()) return;
+  }
+  // Nothing changed since the last render: leave the page alone (no rows blinking in again).
+  const unchanged =
+    accountsLoaded && JSON.stringify([list, detail]) === JSON.stringify([accounts, keep ? currentAccount : null]);
+  accounts = list;
+  currentAccount = keep ? detail : null;
+  // A failed first load is not "no accounts": the next switch fetches again.
+  if (!failed) accountsLoaded = true;
+  if (!unchanged) renderAccounts();
+}
+
+// Fetch the accounts in the background after login, so the first switch to them is instant.
+function prefetchAccounts() {
+  if (!accountsLoaded) loadAccounts(null, { silent: true }).catch(() => {});
 }
 
 async function selectAccount(id, { quiet = false } = {}) {
@@ -1739,7 +1786,7 @@ function renderAccounts() {
     const row = el(
         "tr",
         {
-          "--i": index,
+          "--i": Math.min(index, 10), // stagger only the first rows; long histories appear at once
           className: "entry-row",
           tabIndex: 0,
           title: "Show details",
