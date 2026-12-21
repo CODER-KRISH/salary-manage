@@ -739,6 +739,27 @@
     </form>
   </dialog>
 
+  <!-- Click a transaction: its details, and Delete Entry (asks once more before deleting) -->
+  <dialog id="detail-dialog" class="modal" aria-labelledby="detail-title">
+    <form id="detail-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="detail-title" tabindex="-1">Entry Details</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <div class="detail-hero">
+        <span class="entry-badge" id="detail-badge"></span>
+        <strong class="detail-amount" id="detail-amount"></strong>
+      </div>
+      <dl class="profile-details entry-details" id="detail-list"></dl>
+      <div class="notice detail-warning" id="detail-warning" hidden></div>
+      <p class="form-error" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Close</button>
+        <button type="submit" class="btn btn-danger-ghost" id="detail-delete">Delete Entry</button>
+      </div>
+    </form>
+  </dialog>
+
   <template id="row-template">
     <div class="row">
       <input name="purpose" placeholder="Purpose" maxlength="100" aria-label="Purpose" required>

@@ -115,3 +115,13 @@ ALTER TABLE bank_entries ADD COLUMN IF NOT EXISTS counterpart_id INTEGER REFEREN
 ALTER TABLE bank_entries DROP CONSTRAINT IF EXISTS bank_entries_kind_check;
 ALTER TABLE bank_entries ADD CONSTRAINT bank_entries_kind_check
   CHECK (kind IN ('CR', 'DR', 'HOLD', 'RELEASE', 'TR_OUT', 'TR_IN'));
+
+-- The two halves of a transfer point at each other, so deleting one deletes the other.
+-- Transfers made before this column existed are paired up once: same accounts (swapped),
+-- same amount and the same timestamp (both halves are written in one transaction).
+ALTER TABLE bank_entries ADD COLUMN IF NOT EXISTS pair_id INTEGER REFERENCES bank_entries (id) ON DELETE SET NULL;
+UPDATE bank_entries t SET pair_id = o.id
+  FROM bank_entries o
+ WHERE t.pair_id IS NULL AND t.kind IN ('TR_OUT', 'TR_IN') AND o.kind IN ('TR_OUT', 'TR_IN')
+   AND o.kind <> t.kind AND o.account_id = t.counterpart_id AND o.counterpart_id = t.account_id
+   AND o.amount = t.amount AND o.created_at = t.created_at;

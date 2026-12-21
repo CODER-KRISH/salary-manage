@@ -1311,7 +1311,7 @@ async function verifyPasswordCode() {
 
 $("pw-verify-btn").addEventListener("click", verifyPasswordCode);
 
-[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog, revealDialog, $("account-dialog"), $("entry-dialog")].forEach((dialog) => {
+[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog, revealDialog, $("account-dialog"), $("entry-dialog"), $("detail-dialog")].forEach((dialog) => {
   dialog.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
   // Clicking the dimmed backdrop (outside the box) closes the popup.
   dialog.addEventListener("click", (event) => {
@@ -1723,10 +1723,21 @@ function renderAccounts() {
   acc.entries.forEach((entry, index) => {
     const type = ENTRY_TYPES[entry.kind];
     const when = new Date(entry.created_at);
-    body.append(
-      el(
+    const row = el(
         "tr",
-        { "--i": index },
+        {
+          "--i": index,
+          className: "entry-row",
+          tabIndex: 0,
+          title: "Show details",
+          onclick: () => openEntryDetail(entry, balanceAfter.get(entry.id)),
+          onkeydown: (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              openEntryDetail(entry, balanceAfter.get(entry.id));
+            }
+          },
+        },
         el(
           "td",
           { className: "entry-date" },
@@ -1751,8 +1762,10 @@ function renderAccounts() {
           type.sign + formatINR(entry.amount),
           el("span", { className: "entry-balance", textContent: `Bal ${formatINR(balanceAfter.get(entry.id))}` })
         )
-      )
-    );
+      );
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-label", `${type.label} ${formatINR(entry.amount)}: show details`);
+    body.append(row);
   });
   $("entries-table").hidden = !acc.entries.length;
   $("entries-empty").hidden = acc.entries.length > 0;
@@ -1945,6 +1958,84 @@ async function submitTransfer(form, amount) {
     setError(form, err.message);
   }
 }
+
+// ---------- Entry details / delete ----------
+// Click a transaction: everything about it, and Delete Entry. The first click on Delete
+// explains what will happen; the second deletes. A transfer is deleted from both accounts.
+const detailDialog = $("detail-dialog");
+let detailEntry = null;
+let deleteArmed = false;
+
+function openEntryDetail(entry, balance) {
+  detailEntry = entry;
+  deleteArmed = false;
+  const type = ENTRY_TYPES[entry.kind];
+  const form = $("detail-form");
+  const when = new Date(entry.created_at);
+  setError(form, "");
+  $("detail-warning").hidden = true;
+  const del = $("detail-delete");
+  del.textContent = "Delete Entry";
+  del.className = "btn btn-danger-ghost";
+
+  $("detail-badge").className = "entry-badge " + type.className;
+  $("detail-badge").textContent = type.label + (type.short !== type.label ? ` (${type.short})` : "");
+  $("detail-amount").className = "detail-amount entry-amount " + type.className;
+  $("detail-amount").textContent = type.sign + formatINR(entry.amount);
+
+  const rows = [
+    ["Account", currentAccount.name],
+    ["Date", when.toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })],
+    ["Time", when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })],
+    ["Balance After", formatINR(balance)],
+  ];
+  if (type.prefix) rows.splice(1, 0, [type.prefix === "To" ? "Transferred To" : "Received From", entry.counterpart || "A deleted account"]);
+  $("detail-list").replaceChildren(
+    ...rows.map(([label, value]) =>
+      el("div", { className: label === "Date" || label === "Time" ? "" : "wide" },
+        el("dt", { textContent: label }),
+        el("dd", { textContent: value }))
+    )
+  );
+  detailDialog.showModal();
+  $("detail-title").focus();
+}
+
+$("detail-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const entry = detailEntry;
+  if (!entry) return;
+  const isTransfer = entry.kind === "TR_OUT" || entry.kind === "TR_IN";
+  if (!deleteArmed) {
+    deleteArmed = true;
+    const warning = $("detail-warning");
+    warning.textContent = isTransfer
+      ? `This deletes the transfer from both accounts: this entry and the matching “${entry.kind === "TR_OUT" ? "Transfer in" : "Transfer out"}” entry in ${entry.counterpart || "the other account"}. Both balances are recalculated. This can't be undone.`
+      : "This deletes the entry and recalculates the balances. This can't be undone.";
+    warning.hidden = false;
+    const del = $("detail-delete");
+    del.textContent = "Yes, Delete";
+    del.className = "btn btn-danger";
+    del.focus();
+    return;
+  }
+  setError(form, "");
+  try {
+    await withBusy(form, () => api(`/api/accounts/${currentAccount.id}/entries/${entry.id}`, { method: "DELETE" }));
+    detailDialog.close();
+    await loadAccounts(currentAccount.id);
+    toast(isTransfer ? "Transfer deleted from both accounts." : "Entry deleted.");
+  } catch (err) {
+    // Refused (e.g. a balance would go below ₹0): show why, and go back to the first step.
+    deleteArmed = false;
+    $("detail-warning").hidden = true;
+    const del = $("detail-delete");
+    del.textContent = "Delete Entry";
+    del.className = "btn btn-danger-ghost";
+    setError(form, err.message);
+  }
+});
 
 // ---------- Plan editor ----------
 

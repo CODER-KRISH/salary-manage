@@ -954,12 +954,70 @@ def transfer(account_id):
         available = balances(db, account_id)["available"]
         if amount > available:
             raise ApiError(f"Transfer is more than the available balance (₹{available:,}).")
-        with db.cursor() as cur:
-            cur.executemany(
-                "INSERT INTO bank_entries (account_id, kind, amount, counterpart_id) VALUES (%s, %s, %s, %s)",
-                [(account_id, "TR_OUT", amount, to_id), (to_id, "TR_IN", amount, account_id)],
-            )
+        insert = """INSERT INTO bank_entries (account_id, kind, amount, counterpart_id, pair_id)
+                    VALUES (%s, %s, %s, %s, %s) RETURNING id"""
+        out_id = db.execute(insert, (account_id, "TR_OUT", amount, to_id, None)).fetchone()["id"]
+        in_id = db.execute(insert, (to_id, "TR_IN", amount, account_id, out_id)).fetchone()["id"]
+        db.execute("UPDATE bank_entries SET pair_id = %s WHERE id = %s", (in_id, out_id))
     return get_account(account_id), 201
+
+
+# How each kind of entry changes the available balance and the amount on hold.
+AVAILABLE_CHANGE = {"CR": 1, "TR_IN": 1, "RELEASE": 1, "DR": -1, "TR_OUT": -1, "HOLD": -1}
+HOLD_CHANGE = {"HOLD": 1, "RELEASE": -1}
+
+
+def history_stays_valid(db, account_id, removed_ids):
+    """True if, without `removed_ids`, the account's available balance and amount on hold
+    never go below zero at any point in its history (no overdraft, never)."""
+    rows = db.execute(
+        "SELECT id, kind, amount FROM bank_entries WHERE account_id = %s ORDER BY created_at, id", (account_id,)
+    ).fetchall()
+    available = on_hold = 0
+    for row in rows:
+        if row["id"] in removed_ids:
+            continue
+        available += AVAILABLE_CHANGE[row["kind"]] * row["amount"]
+        on_hold += HOLD_CHANGE.get(row["kind"], 0) * row["amount"]
+        if available < 0 or on_hold < 0:
+            return False
+    return True
+
+
+@app.delete("/api/accounts/<int:account_id>/entries/<int:entry_id>")
+@login_required
+def delete_entry(account_id, entry_id):
+    """Delete one entry; a transfer is deleted together with its other half. Balances are
+    computed from the entries, so every balance (and the running balances) follow."""
+    db = get_db()
+    find = """SELECT e.id, e.kind, e.pair_id FROM bank_entries e JOIN bank_accounts a ON a.id = e.account_id
+               WHERE e.id = %s AND e.account_id = %s AND a.user_id = %s"""
+    entry = db.execute(find, (entry_id, account_id, session["user_id"])).fetchone()
+    if entry is None:
+        raise ApiError("Entry not found.", 404)
+
+    with db.transaction():
+        ids, affected = {entry_id}, {account_id}
+        if entry["pair_id"]:
+            pair = db.execute(
+                "SELECT id, account_id FROM bank_entries WHERE id = %s", (entry["pair_id"],)
+            ).fetchone()
+            if pair:
+                ids.add(pair["id"])
+                affected.add(pair["account_id"])
+        # Lock every account involved (id order, like transfers), then check the entry is still there.
+        names = {acc_id: owned_account(db, acc_id, lock=True)["name"] for acc_id in sorted(affected)}
+        if db.execute(find, (entry_id, account_id, session["user_id"])).fetchone() is None:
+            raise ApiError("Entry not found.", 404)
+        for acc_id in sorted(affected):
+            if not history_stays_valid(db, acc_id, ids):
+                raise ApiError(
+                    f"Can't delete this entry: {names[acc_id]} would go below ₹0. "
+                    "Delete the later entries that use this money first.",
+                    409,
+                )
+        db.execute("DELETE FROM bank_entries WHERE id = ANY(%s)", (list(ids),))
+    return jsonify(deleted=sorted(ids), accounts=sorted(affected))
 
 
 # ---------- Static site ----------
