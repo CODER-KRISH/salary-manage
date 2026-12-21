@@ -19,6 +19,7 @@ Each user logs in with a username and password and only sees their own plans, wh
 - Bank accounts: several accounts per user, each with its Available Balance, On-Hold Amount, total Credits (CR)
   and total Debits (DR). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
   A debit or hold can't make the available balance negative, and a release can't exceed the amount on hold.
+  Amounts can have paise (up to 2 decimals, e.g. ₹6,700.89) and every bank amount is shown with 2 decimals
   With two or more accounts, **Add Entry** also offers **Transfer** between your own accounts
   Click any transaction to see its details and **Delete Entry**; deleting a transfer removes it from both accounts
   Desktop: **Plans** / **Accounts** links in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
@@ -248,6 +249,8 @@ There is no automated test suite yet. After starting the app, go through this ch
     balance (and each "Bal ₹…" line) is recalculated. Deleting a transfer from either account also removes the
     other half from the other account. A delete that would push a balance below ₹0 at any point (e.g. the credit
     that a later debit spent) is refused with a message: delete the later entry first.
+19. **Decimals:** add a credit of `6700.89`: every tile, list card and "Bal ₹…" line shows ₹6,700.89, and
+    whole amounts show as e.g. ₹8,000.00. Three decimals (`10.123`) are refused.
 
 ### Optional: test the API directly
 With the app running, in PowerShell:
@@ -313,7 +316,7 @@ password protection. Afterwards, put the new password in `DATABASE_URL` in `serv
 | GET | `/api/accounts/<id>` | One account: balances (`available`, `on_hold`, `credits`, `debits`) and its entries, newest first |
 | POST | `/api/accounts/<id>/transfer` | Move money to another of the user's accounts: `{"to_account_id": 2, "amount": 5000}`; refused above the available balance. Stored as a `TR_OUT` / `TR_IN` entry pair |
 | DELETE | `/api/accounts/<id>/entries/<entry_id>` | Delete an entry (a transfer together with its other half). Refused (409) if any balance would go below ₹0 in the history |
-| POST | `/api/accounts/<id>/entries` | Manual entry `{"kind": "CR" \| "DR" \| "HOLD" \| "RELEASE", "amount": 5000}`; refused if it would make the available balance negative or release more than is on hold |
+| POST | `/api/accounts/<id>/entries` | Manual entry `{"kind": "CR" \| "DR" \| "HOLD" \| "RELEASE", "amount": 6700.89}` (rupees, up to 2 decimals); refused if it would make the available balance negative or release more than is on hold |
 
 ## Deploy to Render
 

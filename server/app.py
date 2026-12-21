@@ -10,6 +10,7 @@ import re
 import secrets
 import unicodedata
 from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
 from functools import wraps
 from pathlib import Path
 
@@ -797,27 +798,43 @@ def import_samples():
 
 MAX_ACCOUNT_NAME = 60
 MAX_ACCOUNTS = 50
-MAX_ENTRY_AMOUNT = 1_000_000_000
+PAISA = Decimal("0.01")
+MAX_ENTRY_AMOUNT = Decimal("1000000000")  # amounts are rupees with up to 2 decimals (paise)
 ENTRY_KINDS = {"CR", "DR", "HOLD", "RELEASE"}
 
 BALANCES_SQL = """
-    SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'CR'), 0)::bigint      AS credits,
-           COALESCE(SUM(amount) FILTER (WHERE kind = 'DR'), 0)::bigint      AS debits,
-           COALESCE(SUM(amount) FILTER (WHERE kind = 'HOLD'), 0)::bigint    AS held,
-           COALESCE(SUM(amount) FILTER (WHERE kind = 'RELEASE'), 0)::bigint AS released,
-           COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_IN'), 0)::bigint   AS transfers_in,
-           COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_OUT'), 0)::bigint  AS transfers_out
+    SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'CR'), 0)::numeric(14,2) AS credits,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'DR'), 0)::numeric(14,2) AS debits,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'HOLD'), 0)::numeric(14,2) AS held,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'RELEASE'), 0)::numeric(14,2) AS released,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_IN'), 0)::numeric(14,2) AS transfers_in,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_OUT'), 0)::numeric(14,2) AS transfers_out
       FROM bank_entries WHERE account_id = %s"""
 
 
 def clean_amount(value):
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ApiError("Amount must be a whole number.")
-    if value <= 0:
+    """A positive amount in rupees with at most 2 decimals (paise), as an exact Decimal.
+    Accepts a JSON number (6700.89) or a numeric string ("6700.89")."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise ApiError("Enter an amount, e.g. 6700.89.")
+    try:
+        amount = Decimal(str(value).strip())
+    except InvalidOperation:
+        raise ApiError("Enter an amount, e.g. 6700.89.") from None
+    if not amount.is_finite():
+        raise ApiError("Enter an amount, e.g. 6700.89.")
+    if amount != amount.quantize(PAISA):
+        raise ApiError("Amount can have at most 2 decimal places.")
+    if amount <= 0:
         raise ApiError("Amount must be greater than 0.")
-    if value > MAX_ENTRY_AMOUNT:
+    if amount > MAX_ENTRY_AMOUNT:
         raise ApiError("Amount is too large.")
-    return value
+    return amount.quantize(PAISA)
+
+
+def rupees(amount):
+    """Decimal rupees for the error messages: ₹6,700.89."""
+    return f"₹{amount:,.2f}"
 
 
 def balances(db, account_id):
@@ -831,6 +848,11 @@ def balances(db, account_id):
         "transfers_in": row["transfers_in"],
         "transfers_out": row["transfers_out"],
     }
+
+
+def money_json(values):
+    """Exact Decimals -> JSON numbers (two decimals at most, so they convert exactly)."""
+    return {k: float(v) if isinstance(v, Decimal) else v for k, v in values.items()}
 
 
 def owned_account(db, account_id, lock=False):
@@ -848,7 +870,7 @@ def owned_account(db, account_id, lock=False):
 
 def account_json(db, row):
     return {"id": row["id"], "name": row["name"], "created_at": row["created_at"].isoformat(),
-            **balances(db, row["id"])}
+            **money_json(balances(db, row["id"]))}
 
 
 def clean_account_name(value):
@@ -904,6 +926,7 @@ def get_account(account_id):
     ).fetchall()
     for entry in entries:
         entry["created_at"] = entry["created_at"].isoformat()
+        entry["amount"] = float(entry["amount"])
     account["entries"] = entries
     return jsonify(account)
 
@@ -924,11 +947,11 @@ def add_entry(account_id):
         current = balances(db, account_id)
         # No overdraft: a debit or hold may not take the available balance below zero.
         if kind == "DR" and amount > current["available"]:
-            raise ApiError(f"Debit is more than the available balance (₹{current['available']:,}).")
+            raise ApiError(f"Debit is more than the available balance ({rupees(current['available'])}).")
         if kind == "HOLD" and amount > current["available"]:
-            raise ApiError(f"Hold is more than the available balance (₹{current['available']:,}).")
+            raise ApiError(f"Hold is more than the available balance ({rupees(current['available'])}).")
         if kind == "RELEASE" and amount > current["on_hold"]:
-            raise ApiError(f"Release is more than the amount on hold (₹{current['on_hold']:,}).")
+            raise ApiError(f"Release is more than the amount on hold ({rupees(current['on_hold'])}).")
         db.execute("INSERT INTO bank_entries (account_id, kind, amount) VALUES (%s, %s, %s)",
                    (account_id, kind, amount))
     return get_account(account_id), 201
@@ -953,7 +976,7 @@ def transfer(account_id):
             owned_account(db, acc_id, lock=True)
         available = balances(db, account_id)["available"]
         if amount > available:
-            raise ApiError(f"Transfer is more than the available balance (₹{available:,}).")
+            raise ApiError(f"Transfer is more than the available balance ({rupees(available)}).")
         insert = """INSERT INTO bank_entries (account_id, kind, amount, counterpart_id, pair_id)
                     VALUES (%s, %s, %s, %s, %s) RETURNING id"""
         out_id = db.execute(insert, (account_id, "TR_OUT", amount, to_id, None)).fetchone()["id"]

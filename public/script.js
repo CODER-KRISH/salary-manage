@@ -1605,6 +1605,16 @@ passwordForm.addEventListener("submit", (event) => {
 });
 
 // ---------- Bank accounts ----------
+// Bank amounts are rupees with paise (6700.89): always shown with two decimals.
+const formatMoney = (value) =>
+  "₹" + Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const toPaise = (value) => Math.round(Number(value) * 100);
+
+function parseMoney(text) {
+  const cleaned = String(text).replace(/[₹,\s]/g, "");
+  return /^\d+(\.\d{1,2})?$/.test(cleaned) ? Number(cleaned) : NaN;
+}
+
 // A user can have several accounts. Every credit (CR), debit (DR), hold and release is entered
 // by hand; the server computes the balances from those entries and refuses anything that would
 // make the available balance negative (no overdraft).
@@ -1684,10 +1694,10 @@ function renderAccountList() {
         onclick: () => selectAccount(account.id),
       },
       el("span", { className: "account-item-name", textContent: account.name }),
-      el("span", { className: "plan-salary", textContent: formatINR(account.available) }),
+      el("span", { className: "plan-salary", textContent: formatMoney(account.available) }),
       el("span", {
         className: "plan-meta",
-        textContent: account.on_hold ? `${formatINR(account.on_hold)} on hold` : "Available balance",
+        textContent: account.on_hold ? `${formatMoney(account.on_hold)} on hold` : "Available balance",
       })
     );
     if (selected) button.setAttribute("aria-current", "true");
@@ -1704,18 +1714,21 @@ function renderAccounts() {
   const acc = currentAccount;
   detail.style.setProperty("--bank", bankColor(acc.name));
   $("account-name").textContent = acc.name;
-  $("bal-available").textContent = formatINR(acc.available);
-  $("bal-hold").textContent = formatINR(acc.on_hold);
-  $("bal-cr").textContent = formatINR(acc.credits);
-  $("bal-dr").textContent = formatINR(acc.debits);
+  // Long figures (lakhs, crores) get a smaller font so they fit the tile instead of being cut off.
+  [["bal-available", acc.available], ["bal-hold", acc.on_hold], ["bal-cr", acc.credits], ["bal-dr", acc.debits]].forEach(([id, value]) => {
+    const text = formatMoney(value);
+    $(id).textContent = text;
+    $(id).classList.toggle("long", text.length > 11);
+    $(id).classList.toggle("longer", text.length > 14);
+  });
 
   // Available balance after each entry, worked out from the oldest entry forward.
   const AVAILABLE_CHANGE = { CR: 1, TR_IN: 1, RELEASE: 1, DR: -1, TR_OUT: -1, HOLD: -1 };
   const balanceAfter = new Map();
   let running = 0;
   [...acc.entries].reverse().forEach((entry) => {
-    running += AVAILABLE_CHANGE[entry.kind] * entry.amount;
-    balanceAfter.set(entry.id, running);
+    running += AVAILABLE_CHANGE[entry.kind] * toPaise(entry.amount); // whole paise: no 0.1 + 0.2 drift
+    balanceAfter.set(entry.id, running / 100);
   });
 
   const body = $("entries-body");
@@ -1756,12 +1769,12 @@ function renderAccounts() {
         el(
           "td",
           { className: "num entry-amount " + type.className },
-          type.sign + formatINR(entry.amount),
-          el("span", { className: "entry-balance", textContent: `Bal ${formatINR(balanceAfter.get(entry.id))}` })
+          type.sign + formatMoney(entry.amount),
+          el("span", { className: "entry-balance", textContent: `Bal ${formatMoney(balanceAfter.get(entry.id))}` })
         )
       );
     row.setAttribute("role", "button");
-    row.setAttribute("aria-label", `${type.label} ${formatINR(entry.amount)}: show details`);
+    row.setAttribute("aria-label", `${type.label} ${formatMoney(entry.amount)}: show details`);
     body.append(row);
   });
   $("entries-table").hidden = !acc.entries.length;
@@ -1789,7 +1802,7 @@ let accountQuery = "";
 function matchesAccountSearch(account) {
   const q = accountQuery.trim().toLowerCase();
   if (!q) return true;
-  const amount = formatINR(account.available);
+  const amount = formatMoney(account.available);
   return [account.name, amount, amount.replace(/[^0-9]/g, "")].join(" ").toLowerCase().includes(q);
 }
 
@@ -1851,11 +1864,11 @@ $("account-form").addEventListener("submit", async (event) => {
 function entryHint(kind) {
   if (!currentAccount) return "";
   if (!kind) return "Choose a type above.";
-  if (kind === "CR") return `Adds to the available balance (now ${formatINR(currentAccount.available)}).`;
-  if (kind === "DR") return `At most the available balance: ${formatINR(currentAccount.available)}.`;
-  if (kind === "HOLD") return `Moves money out of the available balance. At most ${formatINR(currentAccount.available)}.`;
-  if (kind === "TRANSFER") return `Moves money from ${currentAccount.name} to the account above. At most ${formatINR(currentAccount.available)}.`;
-  return `Moves money back to the available balance. At most ${formatINR(currentAccount.on_hold)} (on hold).`;
+  if (kind === "CR") return `Adds to the available balance (now ${formatMoney(currentAccount.available)}).`;
+  if (kind === "DR") return `At most the available balance: ${formatMoney(currentAccount.available)}.`;
+  if (kind === "HOLD") return `Moves money out of the available balance. At most ${formatMoney(currentAccount.available)}.`;
+  if (kind === "TRANSFER") return `Moves money from ${currentAccount.name} to the account above. At most ${formatMoney(currentAccount.available)}.`;
+  return `Moves money back to the available balance. At most ${formatMoney(currentAccount.on_hold)} (on hold).`;
 }
 
 function openEntryDialog() {
@@ -1870,7 +1883,7 @@ function openEntryDialog() {
     const others = accounts.filter((a) => a.id !== currentAccount.id);
     $("transfer-tile").hidden = others.length === 0;
     $("transfer-to").replaceChildren(
-      ...others.map((a) => el("option", { value: a.id, textContent: `${a.name} (${formatINR(a.available)})` }))
+      ...others.map((a) => el("option", { value: a.id, textContent: `${a.name} (${formatMoney(a.available)})` }))
     );
     $("transfer-to-field").hidden = true;
     $("entry-hint").textContent = entryHint(null);
@@ -1898,9 +1911,9 @@ $("entry-form").addEventListener("submit", async (event) => {
     return;
   }
   const kind = picked.value;
-  const amount = parseAmount(form.amount.value);
+  const amount = parseMoney(form.amount.value);
   if (Number.isNaN(amount) || amount <= 0) {
-    setError(form, "Enter a whole-number amount greater than 0.");
+    setError(form, "Enter an amount greater than 0, with at most 2 decimals (e.g. 6700.89).");
     form.amount.focus();
     return;
   }
@@ -1910,8 +1923,8 @@ $("entry-form").addEventListener("submit", async (event) => {
     : kind === "RELEASE" ? currentAccount.on_hold : Infinity;
   if (amount > limit) {
     setError(form, kind === "RELEASE"
-      ? `Only ${formatINR(limit)} is on hold.`
-      : `That is more than the available balance (${formatINR(limit)}).`);
+      ? `Only ${formatMoney(limit)} is on hold.`
+      : `That is more than the available balance (${formatMoney(limit)}).`);
     form.amount.focus();
     return;
   }
@@ -1927,7 +1940,7 @@ $("entry-form").addEventListener("submit", async (event) => {
     if (index !== -1) accounts[index] = { ...accounts[index], ...account };
     renderAccounts();
     const done = { CR: "Credit added", DR: "Debit added", HOLD: "Amount placed on hold", RELEASE: "Hold released" }[kind];
-    toast(`${done}: ${formatINR(amount)}.`);
+    toast(`${done}: ${formatMoney(amount)}.`);
   } catch (err) {
     setError(form, err.message);
   }
@@ -1950,7 +1963,7 @@ async function submitTransfer(form, amount) {
     entryDialog.close();
     $("entries-scroll").scrollTop = 0;
     await loadAccounts(currentAccount.id);
-    toast(`Transferred ${formatINR(amount)} to ${to.name}.`);
+    toast(`Transferred ${formatMoney(amount)} to ${to.name}.`);
   } catch (err) {
     setError(form, err.message);
   }
@@ -1978,13 +1991,13 @@ function openEntryDetail(entry, balance) {
   $("detail-badge").className = "entry-badge " + type.className;
   $("detail-badge").textContent = type.label + (type.short !== type.label ? ` (${type.short})` : "");
   $("detail-amount").className = "detail-amount entry-amount " + type.className;
-  $("detail-amount").textContent = type.sign + formatINR(entry.amount);
+  $("detail-amount").textContent = type.sign + formatMoney(entry.amount);
 
   const rows = [
     ["Account", currentAccount.name],
     ["Date", when.toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })],
     ["Time", when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })],
-    ["Balance After", formatINR(balance)],
+    ["Balance After", formatMoney(balance)],
   ];
   if (type.prefix) rows.splice(1, 0, [type.prefix === "To" ? "Transferred To" : "Received From", entry.counterpart || "A deleted account"]);
   $("detail-list").replaceChildren(

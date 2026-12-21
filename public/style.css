@@ -3373,6 +3373,11 @@ body:not(.section-accounts) #accounts-drawer {
   font-size: 1.45rem;
 }
 
+/* Crores: a step smaller so the figure fits the tile. */
+.balance-value.longer {
+  font-size: 1.1rem;
+}
+
 .entries-title {
   margin: 0 0 2px;
   font-size: 1rem;
@@ -3689,6 +3694,14 @@ body:not(.section-accounts) #accounts-drawer {
   .balance-value,
   .balance-available .balance-value {
     font-size: 1.02rem;
+  }
+
+  .balance-value.long {
+    font-size: 0.88rem;
+  }
+
+  .balance-value.longer {
+    font-size: 0.76rem;
   }
 
   .balance-label {

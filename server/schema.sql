@@ -125,3 +125,12 @@ UPDATE bank_entries t SET pair_id = o.id
  WHERE t.pair_id IS NULL AND t.kind IN ('TR_OUT', 'TR_IN') AND o.kind IN ('TR_OUT', 'TR_IN')
    AND o.kind <> t.kind AND o.account_id = t.counterpart_id AND o.counterpart_id = t.account_id
    AND o.amount = t.amount AND o.created_at = t.created_at;
+
+-- Bank amounts carry paise (e.g. 6700.89), stored exactly. Existing whole-rupee amounts keep their value.
+DO $$
+BEGIN
+  IF (SELECT data_type FROM information_schema.columns
+       WHERE table_name = 'bank_entries' AND column_name = 'amount') <> 'numeric' THEN
+    ALTER TABLE bank_entries ALTER COLUMN amount TYPE NUMERIC(14, 2);
+  END IF;
+END $$;
