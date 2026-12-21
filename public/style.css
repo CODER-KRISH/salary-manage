@@ -418,6 +418,19 @@ input[readonly] {
   border: 1.5px solid color-mix(in srgb, var(--danger) 35%, var(--border));
 }
 
+/* Solid red: the final "Yes, Delete" step. */
+.btn-danger {
+  color: #fff;
+  background: var(--danger);
+  border: 1.5px solid var(--danger);
+}
+
+.btn-danger:hover {
+  background: var(--danger-hover-bg);
+  border-color: var(--danger-hover-border);
+  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--danger) 55%, transparent);
+}
+
 .btn-danger-ghost:hover {
   background: var(--danger-hover-bg);
   border-color: var(--danger-hover-border);
@@ -2660,11 +2673,43 @@ tfoot .num {
     cursor: default !important;
   }
 
-  /* Profile: Edit name / Change username / Change password are
-     in the top-bar three-dot menu, so those buttons go. The recovery code is
-     shown with the eye button on its tile. */
+  /* Profile: Edit Name / Recovery Code / Change Username / Change Password as 2 x 2 tiles:
+     icon on top, label under it, on the same surface colour as the detail tiles above. */
   .profile-actions {
-    display: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .profile-actions .btn {
+    flex-direction: column;
+    gap: 8px;
+    min-height: 84px;
+    padding: 14px 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+
+  .profile-actions .btn svg {
+    width: 22px;
+    height: 22px;
+    padding: 7px;
+    box-sizing: content-box;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 10px;
+  }
+
+  .profile-actions .btn:hover {
+    color: var(--text);
+    background: var(--field);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   }
 
   .profile-head .card-back {
@@ -2677,9 +2722,54 @@ tfoot .num {
     right: 14px;
   }
 
-  /* Phones switch theme from the three-dot menu, so the profile card only keeps Log Out. */
-  .profile-corner [data-theme-toggle] {
-    display: none; /* only the theme button: Log Out shares the theme-btn look */
+  /* Profile corners on phones: Back, theme and Log Out are matching 38px square icon tiles
+     (no text); the photo starts below that row. */
+  .profile-head .card-back,
+  .profile-corner .theme-btn {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .profile-head .card-back span,
+  .profile-corner .theme-btn span {
+    display: none;
+  }
+
+  .profile-head .card-back svg,
+  .profile-corner .theme-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .profile-head .card-back:hover,
+  .profile-corner .theme-btn:hover {
+    background: var(--field);
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+    transform: none;
+  }
+
+  /* Log Out tile in the danger colour, so it can't be mistaken for the others. */
+  .profile-corner .profile-logout {
+    color: var(--danger);
+    background: var(--danger-soft);
+    border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+  }
+
+  .profile-corner .profile-logout:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  .profile-head {
+    padding-top: 40px;
   }
 
   .profile-head h1 {
@@ -2938,5 +3028,712 @@ tfoot .num {
 
   .breakdown-table tfoot td {
     padding: 12px 4px 0;
+  }
+}
+
+/* ==========================================================================
+   Bank accounts + header navigation
+   Only theme variables are used, so everything works in Light and Dark Mode.
+   ========================================================================== */
+
+/* Header: [₹ Salary Manager] [Bank Accounts] ...... @username ...... [avatar] */
+.topnav {
+  display: flex;
+  align-items: center;
+  margin-left: 14px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.nav-link svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.nav-link:hover {
+  color: var(--text);
+  background: var(--field);
+  border-color: var(--border);
+}
+
+.nav-link.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+.nav-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Keep the centred @username clear of the brand + nav on the left and the avatar on the right. */
+.topbar-handle {
+  max-width: max(0px, calc(100% - 1000px));
+}
+
+.topnav {
+  gap: 4px;
+}
+
+
+/* Laptops / tablets with less room: the nav link shows only its icon (name stays in its tooltip). */
+@media (max-width: 1023px) and (min-width: 601px) {
+  .nav-link span {
+    display: none;
+  }
+
+  .nav-link {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+    border-color: var(--border);
+  }
+
+  .topbar-handle {
+    max-width: max(0px, calc(100% - 580px));
+  }
+}
+
+/* ---------- Bank Accounts section ----------
+   Same layout as the plans: accounts list on the left (phones: a drawer), the selected
+   account on the right. Only one of the two sidebars shows, depending on the section. */
+body.section-accounts #plans-drawer,
+body:not(.section-accounts) #accounts-drawer {
+  display: none;
+}
+
+/* Accounts list head: [back to plans] ..... Bank Accounts ..... [+] */
+.accounts-sidebar .sidebar-head {
+  justify-content: space-between;
+}
+
+.accounts-sidebar .head-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.head-add {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  margin-left: auto;
+}
+
+.head-add svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Account card in the list: [● name] / available balance / on hold, like a plan card. */
+.account-item {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 1px;
+}
+
+.account-item-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The bank's colour (same as in the plan breakdown). */
+.account-item-name::before {
+  content: "";
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bank, var(--accent));
+}
+
+.account-item .account-item-name { grid-column: 1; grid-row: 1; }
+
+.account-item .plan-salary {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 1.05rem;
+}
+
+.account-item .plan-meta {
+  grid-column: 1;
+  grid-row: 3;
+  padding-right: 0;
+}
+
+/* Selected account card: fills the space under the top bar exactly. The header, balances and
+   the Transactions heading stay put; only the entries (.entries-scroll) move. */
+#accounts:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--topbar-h, 67px) - 2 * var(--layout-pad));
+  height: calc(100dvh - var(--topbar-h, 67px) - 2 * var(--layout-pad));
+  min-height: 360px;
+  margin-bottom: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--card); /* solid, so rows scrolling under the column names don't show through */
+}
+
+#accounts > .empty-state {
+  flex: 1;
+  justify-content: center;
+  margin: 22px;
+}
+
+.account-detail:not([hidden]) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.account-fixed {
+  flex-shrink: 0;
+  padding: 22px 22px 0;
+}
+
+.entries-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 22px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; /* scrolls with wheel, touch and keyboard, but shows no scrollbar */
+}
+
+.entries-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entries-scroll {
+    scroll-behavior: auto;
+  }
+}
+
+/* Column names stick to the top of the scrolling list. */
+.entries-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+}
+
+/* Empty states */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 36px 16px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.empty-state > svg {
+  width: 36px;
+  height: 36px;
+  color: var(--accent);
+}
+
+.empty-state p {
+  margin: 0;
+}
+
+.empty-state .btn {
+  margin-top: 10px;
+}
+
+.empty-note {
+  margin: 8px 0 0;
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+/* Header of the selected account: [Bank Account / ● name] ......... [+ Add Entry] */
+.account-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.account-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-detail-head .btn {
+  flex-shrink: 0;
+}
+
+.account-detail-head h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 0;
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+
+.account-detail-head h1::before {
+  content: "";
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bank, var(--accent));
+}
+
+.balance-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.balance-card {
+  --c: var(--accent);
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--c) 30%, var(--border));
+  border-radius: 14px;
+}
+
+.balance-available { --c: var(--ok); }
+.balance-hold { --c: var(--savings); }
+.balance-cr { --c: var(--accent); }
+.balance-dr { --c: var(--danger); }
+
+/* "On-Hold Amount" on laptops, "On Hold" on phones. */
+.balance-label .phone-label {
+  display: none;
+}
+
+.balance-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.balance-value {
+  overflow: hidden;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--c) 70%, var(--text));
+}
+
+/* The available balance is the main figure: a step larger. */
+.balance-available .balance-value {
+  font-size: 1.45rem;
+}
+
+.entries-title {
+  margin: 0 0 2px;
+  font-size: 1rem;
+}
+
+.entries-table td {
+  vertical-align: middle;
+}
+
+.entry-date time {
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-time {
+  margin-left: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* CR / DR / Hold / Release labels: tinted from the theme colours, readable in both themes. */
+.entry-badge {
+  --c: var(--accent);
+  display: inline-block;
+  padding: 2px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--c) 80%, var(--text));
+  background: color-mix(in srgb, var(--c) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+  border-radius: 999px;
+}
+
+.entry-badge.cr,
+.entry-amount.cr { --c: var(--ok); }
+.entry-badge.dr,
+.entry-amount.dr { --c: var(--danger); }
+.entry-badge.hold,
+.entry-amount.hold { --c: var(--savings); }
+.entry-badge.release,
+.entry-amount.release { --c: var(--accent); }
+
+.entry-amount {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--c) 75%, var(--text));
+}
+
+/* Add Entry popup: the four entry types as tiles (2 x 2), coloured like their badges. */
+.kind-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.kind-tile {
+  --c: var(--accent);
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.kind-tile.cr { --c: var(--ok); }
+.kind-tile.dr { --c: var(--danger); }
+.kind-tile.hold { --c: var(--savings); }
+.kind-tile.release { --c: var(--accent); }
+.kind-tile.transfer { --c: var(--buffer); grid-column: 1 / -1; }
+
+#detail-title:focus,
+#entry-dialog-title:focus {
+  outline: none;
+}
+
+/* Transfers: purple badge and amount, with the other account under the badge. */
+.entry-badge.transfer,
+.entry-amount.transfer { --c: var(--buffer); }
+
+/* Transactions are clickable: they open the entry's details. */
+.entry-row {
+  cursor: pointer;
+}
+
+.entry-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Entry details popup: badge + big amount, then the details as tiles. */
+.detail-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.detail-amount {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-details {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+
+.entry-details .wide {
+  grid-column: 1 / -1;
+}
+
+.entry-details div {
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+
+.entry-details dd {
+  font-size: 0.95rem;
+}
+
+.detail-warning {
+  margin: 0;
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  background: var(--danger-soft);
+}
+
+/* Available balance right after the entry, in small text under its amount. */
+.entry-balance {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.kind-tile input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kind-tile strong {
+  font-size: 0.92rem;
+  color: color-mix(in srgb, var(--c) 75%, var(--text));
+}
+
+.kind-tile span {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.kind-tile:hover {
+  border-color: color-mix(in srgb, var(--c) 50%, var(--border));
+}
+
+.kind-tile:has(input:checked) {
+  background: color-mix(in srgb, var(--c) 14%, var(--surface));
+  border-color: var(--c);
+  box-shadow: 0 0 0 1px var(--c);
+}
+
+.kind-tile:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.kind-tile:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Plans / Accounts tabs at the top of the drawer: phones only. */
+.drawer-tabs {
+  display: none;
+}
+
+/* Wide screens: the page doesn't scroll; the account card fills the content column. */
+@media (min-width: 1200px) {
+  .content:has(> #accounts:not([hidden])) {
+    overflow: hidden;
+  }
+
+  #accounts:not([hidden]) {
+    height: 100%;
+  }
+}
+
+/* Tablet and smaller: two balances per row. */
+@media (max-width: 1100px) {
+  .balance-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  /* Phone top bar: [☰] .... @username .... [avatar]. Plans / Accounts are switched with the
+     tabs in the ☰ drawer; the avatar has Create Plan, Add Account and Profile. */
+  .topnav,
+  .topbar .more-btn {
+    display: none;
+  }
+
+  .topbar .profile-btn {
+    display: flex;
+  }
+
+  .topbar-handle {
+    max-width: max(0px, calc(100% - 150px));
+  }
+
+  /* Drawer tabs: two tiles, the open section highlighted. */
+  .drawer-tabs {
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .drawer-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 8px;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--card) 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--text) 18%, var(--border));
+    border-radius: 14px;
+    transition: color 0.2s var(--ease), background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+  }
+
+  .drawer-tab svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .drawer-tab.active {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .drawer-tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Add Entry: just the +, the same size and shape as the avatar in the top bar (34px). */
+  #add-entry-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 10px;
+  }
+
+  #add-entry-btn span {
+    display: none;
+  }
+
+  #add-entry-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Accounts drawer head: [search] ..... Bank Accounts ..... [✕], like My Plans: no + here
+     (Add Account is in the avatar menu). */
+  .head-add {
+    display: none;
+  }
+
+  /* Selected account: compact fixed part, so the entries keep most of the screen. */
+  .account-fixed {
+    padding: 16px 16px 0;
+  }
+
+  .entries-scroll {
+    padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .account-detail-head {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .account-detail-head h1 {
+    font-size: 1.15rem;
+  }
+
+  .balance-grid {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .balance-card {
+    gap: 2px;
+    padding: 9px 11px;
+    border-radius: 12px;
+  }
+
+  .balance-value,
+  .balance-available .balance-value {
+    font-size: 1.02rem;
+  }
+
+  .balance-label {
+    font-size: 0.66rem;
+  }
+
+  #accounts > .empty-state {
+    margin: 16px;
+  }
+
+  /* Transactions fit the width: the time goes under the date, nothing scrolls sideways.
+     A step smaller than on laptops, so more entries fit on the screen. */
+  .entries-table {
+    font-size: 0.82rem;
+  }
+
+  .entries-table th,
+  .entries-table td {
+    padding: 8px 4px;
+  }
+
+  .entries-table th {
+    font-size: 0.68rem;
+  }
+
+  .entries-table .entry-badge {
+    padding: 1px 8px;
+    font-size: 0.7rem;
+  }
+
+  .entry-time,
+  .entry-balance {
+    font-size: 0.7rem;
+  }
+
+  .balance-label .desktop-label {
+    display: none;
+  }
+
+  .balance-label .phone-label {
+    display: inline;
+  }
+
+  .entry-time {
+    display: block;
+    margin-left: 0;
   }
 }

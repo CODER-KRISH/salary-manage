@@ -81,3 +81,47 @@ BEGIN
   END IF;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS plans_user_salary_date_idx ON plans (user_id, salary, plan_date);
+
+-- Bank accounts: a user can have several. Only a name is stored for now (other details such as
+-- bank, account number or IFSC are still to be confirmed). Every account starts at ₹0.
+CREATE TABLE IF NOT EXISTS bank_accounts (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  name       VARCHAR(60)  NOT NULL,
+  created_at TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bank_accounts_user_id_idx ON bank_accounts (user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS bank_accounts_user_name_idx ON bank_accounts (user_id, lower(name));
+
+-- Everything that changes an account's balances, all entered by hand by the user:
+--   CR = credit (money in), DR = debit (money out),
+--   HOLD = move money from available to on hold, RELEASE = move it back.
+-- Balances are always computed from these rows:
+--   on hold   = HOLD - RELEASE
+--   available = CR - DR - on hold
+CREATE TABLE IF NOT EXISTS bank_entries (
+  id         SERIAL PRIMARY KEY,
+  account_id INTEGER     NOT NULL REFERENCES bank_accounts (id) ON DELETE CASCADE,
+  kind       VARCHAR(7)  NOT NULL CHECK (kind IN ('CR', 'DR', 'HOLD', 'RELEASE')),
+  amount     BIGINT      NOT NULL CHECK (amount > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bank_entries_account_id_idx ON bank_entries (account_id, created_at);
+
+-- Transfers between two of the user's own accounts: a pair of entries, TR_OUT on the account the
+-- money leaves and TR_IN on the one it arrives in. counterpart_id is the other account.
+--   available = CR + TR_IN - DR - TR_OUT - on hold   (CR / DR totals stay the manual entries only)
+ALTER TABLE bank_entries ADD COLUMN IF NOT EXISTS counterpart_id INTEGER REFERENCES bank_accounts (id) ON DELETE SET NULL;
+ALTER TABLE bank_entries DROP CONSTRAINT IF EXISTS bank_entries_kind_check;
+ALTER TABLE bank_entries ADD CONSTRAINT bank_entries_kind_check
+  CHECK (kind IN ('CR', 'DR', 'HOLD', 'RELEASE', 'TR_OUT', 'TR_IN'));
+
+-- The two halves of a transfer point at each other, so deleting one deletes the other.
+-- Transfers made before this column existed are paired up once: same accounts (swapped),
+-- same amount and the same timestamp (both halves are written in one transaction).
+ALTER TABLE bank_entries ADD COLUMN IF NOT EXISTS pair_id INTEGER REFERENCES bank_entries (id) ON DELETE SET NULL;
+UPDATE bank_entries t SET pair_id = o.id
+  FROM bank_entries o
+ WHERE t.pair_id IS NULL AND t.kind IN ('TR_OUT', 'TR_IN') AND o.kind IN ('TR_OUT', 'TR_IN')
+   AND o.kind <> t.kind AND o.account_id = t.counterpart_id AND o.counterpart_id = t.account_id
+   AND o.amount = t.amount AND o.created_at = t.created_at;

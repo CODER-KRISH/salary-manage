@@ -98,23 +98,44 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="brand"><span class="logo">₹</span> Salary Manager</div>
+        <!-- Laptop / tablet: main navigation after the brand. Phones: Plans / Accounts tabs in the ☰ drawer. -->
+        <nav class="topnav" aria-label="Main">
+          <button type="button" class="nav-link" id="nav-plans">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+            <span>Plans</span>
+          </button>
+          <button type="button" class="nav-link" id="nav-accounts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>
+            <span>Accounts</span>
+          </button>
+        </nav>
       </div>
       <!-- Centre of the top bar: the @username -->
       <span class="topbar-handle" id="top-handle"></span>
       <div class="user">
-        <button type="button" class="profile-btn" id="profile-btn" title="Profile" aria-label="Open Profile">
-          <span class="avatar" id="user-avatar"></span>
-        </button>
-        <!-- Phones only: replaces the avatar; opens Profile / Create plan / Log out -->
-        <button type="button" class="more-btn" id="more-btn" aria-label="More Options" title="More Options"
+        <!-- Profile menu. Laptop: Profile, White / Dark Mode, Log Out.
+             Phones: Profile, Create Plan, Add Account, White / Dark Mode, Log Out.
+             Name / username / password are on the Profile page. -->
+        <button type="button" class="profile-btn" id="profile-btn" title="Profile Menu" aria-label="Open Profile Menu"
           aria-haspopup="menu" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+          <span class="avatar" id="user-avatar"></span>
         </button>
       </div>
     </header>
 
     <main class="layout">
       <aside class="sidebar" id="plans-drawer" aria-label="My Plans">
+        <!-- Phones only: switch the drawer between the plans and the bank accounts -->
+        <div class="drawer-tabs" role="tablist" aria-label="Section">
+          <button type="button" class="drawer-tab" role="tab" data-section-tab="plans">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+            <span>Plans</span>
+          </button>
+          <button type="button" class="drawer-tab" role="tab" data-section-tab="accounts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>
+            <span>Accounts</span>
+          </button>
+        </div>
         <!-- [search] ..... My Plans ..... [+] (laptop) / [x] (phone). The search box grows out of
              the search button to the right, up to the button on the other side. -->
         <div class="sidebar-head" id="sidebar-head">
@@ -134,12 +155,48 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
             <span>Delete (<span id="bulk-delete-count">00</span>)</span>
           </button>
-          <button type="button" class="icon-btn drawer-close" id="drawer-close" aria-label="Close My Plans" title="Close">✕</button>
+          <button type="button" class="icon-btn drawer-close" id="drawer-close" data-drawer-close aria-label="Close My Plans" title="Close">✕</button>
         </div>
         <ul id="plan-list" class="plan-list"></ul>
         <div id="empty-list" class="empty-list" hidden>
           <p>No plans yet. Create your first salary split, or start from an example.</p>
           <button type="button" class="btn btn-secondary btn-sm" id="import-btn">Import Example Plan</button>
+        </div>
+      </aside>
+
+      <!-- Bank accounts section: the accounts list takes the sidebar's place (phones: a drawer). -->
+      <aside class="sidebar accounts-sidebar" id="accounts-drawer" aria-label="Bank Accounts">
+        <!-- Phones only: switch the drawer between the plans and the bank accounts -->
+        <div class="drawer-tabs" role="tablist" aria-label="Section">
+          <button type="button" class="drawer-tab" role="tab" data-section-tab="plans">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+            <span>Plans</span>
+          </button>
+          <button type="button" class="drawer-tab" role="tab" data-section-tab="accounts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>
+            <span>Accounts</span>
+          </button>
+        </div>
+        <!-- [search] ..... Bank Accounts ..... [+] (laptop) / [x] (phone), like My Plans -->
+        <div class="sidebar-head" id="accounts-head">
+          <button type="button" class="head-btn search-btn" id="account-search-btn" title="Search Accounts"
+            aria-label="Search Accounts" aria-controls="account-search" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </button>
+          <input type="search" class="plan-search" id="account-search" placeholder="Search Accounts"
+            aria-label="Search Accounts" autocomplete="off" tabindex="-1">
+          <div class="sidebar-title">
+            <h2>Bank Accounts</h2>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm head-add" id="add-account-btn" title="Add Account" aria-label="Add Account">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button type="button" class="icon-btn drawer-close" data-drawer-close aria-label="Close Bank Accounts" title="Close">✕</button>
+        </div>
+        <ul id="account-list" class="plan-list account-list"></ul>
+        <div id="accounts-list-empty" class="empty-list" hidden>
+          <p>No bank accounts yet.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="list-add-account-btn">Add Account</button>
         </div>
       </aside>
 
@@ -300,6 +357,62 @@
               Change Password
             </button>
           </div>
+        </div>
+
+        <!-- Bank accounts: the selected account (accounts list is in the left sidebar).
+             The header, balances and the Transactions heading stay put; only the entries scroll. -->
+        <div id="accounts" class="card accounts" hidden>
+          <!-- No accounts yet -->
+          <div class="empty-state" id="accounts-empty" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>
+            <p><strong>No bank accounts yet.</strong></p>
+            <p class="muted">Add an account, then record its credits, debits and holds by hand.</p>
+            <button type="button" class="btn btn-primary btn-sm" id="empty-add-account-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add Your First Account</span></button>
+          </div>
+
+          <section class="account-detail" id="account-detail" aria-labelledby="account-name" hidden>
+            <div class="account-fixed">
+              <div class="account-detail-head">
+                <div class="account-title">
+                  <p class="eyebrow">Bank Account</p>
+                  <h1 id="account-name"></h1>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn" title="Add Entry" aria-label="Add Entry">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  <span>Add Entry</span>
+                </button>
+              </div>
+              <div class="balance-grid">
+                <div class="balance-card balance-available">
+                  <span class="balance-label">Available Balance</span>
+                  <strong class="balance-value" id="bal-available"></strong>
+                </div>
+                <div class="balance-card balance-hold">
+                  <span class="balance-label"><span class="desktop-label">On-Hold Amount</span><span class="phone-label">On Hold</span></span>
+                  <strong class="balance-value" id="bal-hold"></strong>
+                </div>
+                <div class="balance-card balance-cr">
+                  <span class="balance-label">Total Credits</span>
+                  <strong class="balance-value" id="bal-cr"></strong>
+                </div>
+                <div class="balance-card balance-dr">
+                  <span class="balance-label">Total Debits</span>
+                  <strong class="balance-value" id="bal-dr"></strong>
+                </div>
+              </div>
+              <h2 class="entries-title">Transactions</h2>
+            </div>
+            <!-- The only part that scrolls; the column names stick to its top. -->
+            <div class="entries-scroll" id="entries-scroll">
+              <table class="entries-table" id="entries-table">
+                <thead>
+                  <tr><th>Date</th><th>Type</th><th class="num">Amount</th></tr>
+                </thead>
+                <tbody id="entries-body"></tbody>
+              </table>
+              <p class="empty-note" id="entries-empty" hidden>No transactions yet. Click Add Entry to record a credit.</p>
+            </div>
+          </section>
         </div>
 
         <!-- Plan editor -->
@@ -562,6 +675,87 @@
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary" id="pw-submit-btn">Update Password</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="account-dialog" class="modal" aria-labelledby="account-dialog-title">
+    <form id="account-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="account-dialog-title">Add Bank Account</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <fieldset class="fields stack">
+        <label>Account Name
+          <input name="name" maxlength="60" placeholder="e.g. HDFC Salary Account" required>
+          <span class="hint">A new account starts at ₹0. Add a credit to set its balance.</span>
+        </label>
+      </fieldset>
+      <p class="form-error" hidden></p>
+      <p class="form-success" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Account</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add Entry: pick one of the four types (tiles), then the amount -->
+  <dialog id="entry-dialog" class="modal" aria-labelledby="entry-dialog-title">
+    <form id="entry-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="entry-dialog-title" tabindex="-1">Add Entry</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <fieldset class="fields stack">
+        <p class="muted small" id="entry-account"></p>
+        <div class="kind-tiles" role="radiogroup" aria-label="Entry type">
+          <label class="kind-tile cr"><input type="radio" name="kind" value="CR">
+            <strong>+ Credit (CR)</strong><span>Money in</span></label>
+          <label class="kind-tile dr"><input type="radio" name="kind" value="DR">
+            <strong>− Debit (DR)</strong><span>Money out</span></label>
+          <label class="kind-tile hold"><input type="radio" name="kind" value="HOLD">
+            <strong>Place Hold</strong><span>Set money aside</span></label>
+          <label class="kind-tile release"><input type="radio" name="kind" value="RELEASE">
+            <strong>Release Hold</strong><span>Make it available again</span></label>
+          <!-- Only when the user has more than one account -->
+          <label class="kind-tile transfer" id="transfer-tile" hidden><input type="radio" name="kind" value="TRANSFER">
+            <strong>⇄ Transfer</strong><span>Move money to another of your accounts</span></label>
+        </div>
+        <label id="transfer-to-field" hidden>To Account
+          <select name="to_account" id="transfer-to"></select>
+        </label>
+        <label>Amount (₹)
+          <input name="amount" inputmode="numeric" placeholder="e.g. 5,000" required>
+          <span class="hint" id="entry-hint"></span>
+        </label>
+      </fieldset>
+      <p class="form-error" hidden></p>
+      <p class="form-success" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Click a transaction: its details, and Delete Entry (asks once more before deleting) -->
+  <dialog id="detail-dialog" class="modal" aria-labelledby="detail-title">
+    <form id="detail-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="detail-title" tabindex="-1">Entry Details</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <div class="detail-hero">
+        <span class="entry-badge" id="detail-badge"></span>
+        <strong class="detail-amount" id="detail-amount"></strong>
+      </div>
+      <dl class="profile-details entry-details" id="detail-list"></dl>
+      <div class="notice detail-warning" id="detail-warning" hidden></div>
+      <p class="form-error" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Close</button>
+        <button type="submit" class="btn btn-danger-ghost" id="detail-delete">Delete Entry</button>
       </div>
     </form>
   </dialog>

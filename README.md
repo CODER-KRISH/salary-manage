@@ -13,6 +13,15 @@ Each user logs in with a username and password and only sees their own plans, wh
 - Delete several plans at once: tick the checkbox next to **My plans** to select all, untick the ones to keep, click **Delete**
 - Import an example plan (₹14,800, dated 01-01-2026) to get started
 - Profile page: change name, username, password and recovery code
+- Avatar menu (top right). Laptop: Profile, White / Dark Mode, Log Out.
+  Phones: Profile, Create Plan, Add Account, White / Dark Mode, Log Out.
+  Name, username, password and recovery code are changed on the Profile page
+- Bank accounts: several accounts per user, each with its Available Balance, On-Hold Amount, total Credits (CR)
+  and total Debits (DR). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
+  A debit or hold can't make the available balance negative, and a release can't exceed the amount on hold.
+  With two or more accounts, **Add Entry** also offers **Transfer** between your own accounts
+  Click any transaction to see its details and **Delete Entry**; deleting a transfer removes it from both accounts
+  Desktop: **Plans** / **Accounts** links in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
 - Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
 - Compact phone layout: plans shown as salary chips, plan date next to the plan name
 
@@ -24,9 +33,9 @@ public/              Frontend (HTML/CSS/JS), served by the Flask app
   script.js
   style.css
 server/
-  app.py             Flask API: auth + plans (CRUD), also serves public/
+  app.py             Flask API: auth, plans (CRUD), bank accounts; also serves public/
   db.py              PostgreSQL connection helpers
-  schema.sql         Tables: users, plans, plan_items, recovery_attempts (created automatically on start)
+  schema.sql         Tables: users, plans, plan_items, recovery_attempts, bank_accounts, bank_entries (created automatically on start)
   requirements.txt   Python dependencies
   .env.example       Template for server/.env (your local settings)
 render.yaml          Render deployment blueprint
@@ -208,10 +217,37 @@ There is no automated test suite yet. After starting the app, go through this ch
     - Untick the header checkbox (or press **Esc**) instead: everything returns to normal.
 
 ### Profile
-10. Click your name (top right) to open the profile: change your first/last name, show the recovery code
-    (asks for your password), change username and change password.
+10. Click your avatar (top right). On a laptop the menu has **Profile**, **Dark / Light Mode** and **Log Out**;
+    on a phone it has **Profile**, **Create Plan**, **Add Account**, **White / Dark Mode** and **Log Out**.
+    The Profile page has **Edit Name**, **Recovery Code**, **Change Username** and **Change Password**
+    (each opens its form with Save and Cancel). On phones Back, theme and Log Out are icon buttons in its corners.
 11. **Forgot password:** log out, click **Forgot username or password?**, and use your recovery code to set a
     new password.
+
+### Bank accounts
+12. Click **Accounts** in the header (on a phone: ☰ → the **Accounts** tab at the top of the drawer;
+    **Plans** switches back). The left column now lists your bank accounts instead of your plans, like **My Plans**.
+    With no accounts you see an empty state; click **Add Your First Account** (or **+**) and give it a name.
+13. Add a second account: both appear in the list on the left; click one to show it on the right.
+    Its name, balances, **Add Entry** and the **Transactions** heading stay put; only the entries scroll.
+    The search button at the top of the list filters accounts by name or balance. **Plans** in the header
+    (phones: the **Plans** tab) returns to your plans. On phones **Add Entry** is just a **+** button.
+14. Click **Add Entry**, pick a type tile and enter an amount:
+    **+ Credit (CR)** ₹10,000 → Available ₹10,000, Total Credits ₹10,000.
+    **− Debit (DR)** ₹2,000 → Available ₹8,000, Total Debits ₹2,000.
+    **Place Hold** ₹3,000 → Available ₹5,000, On hold ₹3,000. **Release Hold** ₹1,000 → Available ₹6,000, On hold ₹2,000.
+    (Release Hold is greyed out while nothing is on hold.)
+15. Try a debit or hold above the available balance, a release above the amount on hold, or an amount of 0:
+    each is refused with a message and nothing changes.
+16. Switch to the other account: its balances are untouched. Log in as another user: they don't see these accounts.
+17. **Transfer:** with only one account the **Transfer** tile is not shown. Add a second account, open
+    **Add Entry** → **Transfer**, choose the **To Account** and an amount: the available balance moves from one
+    account to the other. The history shows "Transfer out" on one and "Transfer in" on the other; click it to see the other account.
+    A transfer above the available balance is refused. (Transfers are not counted in the CR / DR totals.)
+18. **Delete:** click a transaction: its details open. **Delete Entry** → **Yes, Delete** removes it and every
+    balance (and each "Bal ₹…" line) is recalculated. Deleting a transfer from either account also removes the
+    other half from the other account. A delete that would push a balance below ₹0 at any point (e.g. the credit
+    that a later debit spent) is refused with a message: delete the later entry first.
 
 ### Optional: test the API directly
 With the app running, in PowerShell:
@@ -273,6 +309,11 @@ password protection. Afterwards, put the new password in `DATABASE_URL` in `serv
 | GET / PUT / DELETE | `/api/plans/<id>` | Read / update / delete one plan |
 | POST | `/api/plans/delete` | Delete several plans at once: `{"ids": [1, 2, 3]}`; returns the ids that were deleted |
 | POST | `/api/plans/samples` | Import the example plan (₹14,800, dated 01-01-2026) unless it already exists |
+| GET / POST | `/api/accounts` | List the user's bank accounts with balances / add one: `{"name": "HDFC Salary"}` (starts at ₹0) |
+| GET | `/api/accounts/<id>` | One account: balances (`available`, `on_hold`, `credits`, `debits`) and its entries, newest first |
+| POST | `/api/accounts/<id>/transfer` | Move money to another of the user's accounts: `{"to_account_id": 2, "amount": 5000}`; refused above the available balance. Stored as a `TR_OUT` / `TR_IN` entry pair |
+| DELETE | `/api/accounts/<id>/entries/<entry_id>` | Delete an entry (a transfer together with its other half). Refused (409) if any balance would go below ₹0 in the history |
+| POST | `/api/accounts/<id>/entries` | Manual entry `{"kind": "CR" \| "DR" \| "HOLD" \| "RELEASE", "amount": 5000}`; refused if it would make the available balance negative or release more than is on hold |
 
 ## Deploy to Render
 

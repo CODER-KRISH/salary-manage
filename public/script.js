@@ -37,8 +37,8 @@ function updateThemeButtons({ spin = false } = {}) {
   document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
     button.innerHTML = dark ? SUN_SVG : MOON_SVG;
     // Buttons with data-label (the phone drawer) also say what they switch to.
-    if ("label" in button.dataset) button.insertAdjacentHTML("beforeend", `<span>${dark ? "Light Mode" : "Dark Mode"}</span>`);
-    button.title = dark ? "Switch to Light Mode" : "Switch to Dark Mode";
+    if ("label" in button.dataset) button.insertAdjacentHTML("beforeend", `<span>${dark ? "White Mode" : "Dark Mode"}</span>`);
+    button.title = dark ? "Switch to White Mode" : "Switch to Dark Mode";
     button.setAttribute("aria-label", button.title);
     if (spin && !reduceMotion.matches) {
       button.firstChild.animate(
@@ -416,6 +416,8 @@ async function logOut() {
   setWindowFlag(false);
   plans = [];
   currentPlan = null;
+  accounts = [];
+  currentAccount = null;
   showAuthForm("login");
   showAuth();
 }
@@ -524,9 +526,24 @@ async function startApp(username) {
 }
 
 function showPanel(name) {
-  const panels = { welcome: $("welcome"), plan: $("plan-view"), editor: $("editor"), profile: $("profile") };
+  const panels = {
+    welcome: $("welcome"),
+    plan: $("plan-view"),
+    editor: $("editor"),
+    profile: $("profile"),
+    accounts: $("accounts"),
+  };
   Object.entries(panels).forEach(([key, panel]) => (panel.hidden = key !== name));
   replayEnter(panels[name]);
+  // The left column follows the section; Profile keeps whichever list was showing.
+  if (name !== "profile") setSection(name === "accounts" ? "accounts" : "plans");
+  // Header links: the open section is highlighted.
+  const accountsOn = document.body.classList.contains("section-accounts");
+  [[$("nav-plans"), !accountsOn], [$("nav-accounts"), accountsOn]].forEach(([link, on]) => {
+    link.classList.toggle("active", on);
+    if (on) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
 }
 
 async function loadPlans() {
@@ -696,6 +713,8 @@ const AT_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>';
 const LOCK_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const BANK_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>';
 const UPLOAD_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>';
 
@@ -787,21 +806,36 @@ async function editPlan(id) {
   openEditor(currentPlan);
 }
 
-// Phone top bar: three-dot menu in place of the avatar.
-$("more-btn").addEventListener("click", () =>
-  openPopMenu($("more-btn"), [
-    { label: "Profile", icon: USER_SVG, action: openProfile },
-    { label: "Create Plan", icon: PLUS_SVG, action: () => openEditor(null) },
-    { label: "Edit Name", icon: EDIT_SVG, action: () => $("open-name-btn").click() },
-    { label: "Change Username", icon: AT_SVG, action: () => $("open-username-btn").click() },
-    { label: "Change Password", icon: LOCK_SVG, action: () => $("open-password-btn").click() },
-    // Says what it switches to: Light Mode while dark, Dark Mode while light.
+// Avatar menu. Name, username and password are changed on the Profile page.
+//   Laptop / tablet: Profile, White / Dark Mode, Log Out.
+//   Phones: Profile, Create Plan, Add Account, White / Dark Mode, Log Out.
+$("profile-btn").addEventListener("click", () => {
+  // Says what it switches to: White Mode while dark, Dark Mode while white.
+  const theme =
     currentTheme() === "dark"
-      ? { label: "Light Mode", icon: SUN_SVG, action: () => setTheme("light") }
-      : { label: "Dark Mode", icon: MOON_SVG, action: () => setTheme("dark") },
-    { label: "Log Out", icon: LOGOUT_SVG, danger: true, action: logOut },
-  ])
-);
+      ? { label: "White Mode", icon: SUN_SVG, action: () => setTheme("light") }
+      : { label: "Dark Mode", icon: MOON_SVG, action: () => setTheme("dark") };
+  const profile = { label: "Profile", icon: USER_SVG, action: openProfile };
+  const logout = { label: "Log Out", icon: LOGOUT_SVG, danger: true, action: logOut };
+  openPopMenu(
+    $("profile-btn"),
+    phoneQuery.matches
+      ? [
+          profile,
+          { label: "Create Plan", icon: PLUS_SVG, action: () => openEditor(null) },
+          { label: "Add Account", icon: BANK_SVG, action: addAccountFromMenu },
+          theme,
+          logout,
+        ]
+      : [profile, theme, logout]
+  );
+});
+
+// Phones, avatar menu → Add Account: go to the accounts section, then ask for the name.
+async function addAccountFromMenu() {
+  await openAccounts();
+  openAccountDialog();
+}
 
 // ---------- Profile photo ----------
 // The photo is cropped to a centred square and shrunk to 256 px JPEG in the browser,
@@ -888,9 +922,45 @@ function openDrawer() {
   document.body.classList.add("drawer-open");
   $("drawer-backdrop").hidden = false;
   $("menu-btn").setAttribute("aria-expanded", "true");
-  const target = document.querySelector("#plan-list .plan-item.active") || document.querySelector("#plan-list .plan-item");
-  (target || $("drawer-close")).focus({ preventScroll: true });
+  const drawer = activeSidebar();
+  const target = drawer.querySelector(".plan-item.active") || drawer.querySelector(".plan-item");
+  (target || drawer.querySelector("[data-drawer-close]")).focus({ preventScroll: true });
 }
+
+// Two sections share the left column: My Plans, or (Bank Accounts section) the accounts list.
+function activeSidebar() {
+  return document.body.classList.contains("section-accounts") ? $("accounts-drawer") : $("plans-drawer");
+}
+
+function setSection(name) {
+  const accountsOn = name === "accounts";
+  document.body.classList.toggle("section-accounts", accountsOn);
+  const menu = $("menu-btn");
+  menu.setAttribute("aria-controls", accountsOn ? "accounts-drawer" : "plans-drawer");
+  menu.title = accountsOn ? "Bank Accounts" : "My Plans";
+  menu.setAttribute("aria-label", accountsOn ? "Open Bank Accounts" : "Open My Plans");
+  document.querySelectorAll("[data-section-tab]").forEach((tab) => {
+    const on = tab.dataset.sectionTab === name;
+    tab.classList.toggle("active", on);
+    tab.setAttribute("aria-selected", String(on));
+  });
+}
+
+// Phone drawer tabs: Plans / Accounts. The drawer stays open and now lists that section;
+// the page behind switches with it.
+document.querySelectorAll("[data-section-tab]").forEach((tab) =>
+  tab.addEventListener("click", async () => {
+    const accountsOn = document.body.classList.contains("section-accounts");
+    if ((tab.dataset.sectionTab === "accounts") === accountsOn) return;
+    if (tab.dataset.sectionTab === "accounts") {
+      showPanel("accounts");
+      await loadAccounts(currentAccount && currentAccount.id);
+    } else {
+      showPanel(currentPlan ? "plan" : "welcome");
+    }
+    activeSidebar().querySelector(`[data-section-tab="${tab.dataset.sectionTab}"]`).focus({ preventScroll: true });
+  })
+);
 
 function closeDrawer() {
   if (!document.body.classList.contains("drawer-open")) return;
@@ -901,7 +971,7 @@ function closeDrawer() {
 }
 
 $("menu-btn").addEventListener("click", openDrawer);
-$("drawer-close").addEventListener("click", closeDrawer);
+document.querySelectorAll("[data-drawer-close]").forEach((button) => button.addEventListener("click", closeDrawer));
 $("drawer-backdrop").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && document.body.classList.contains("drawer-open") && !selecting && !popAnchor) closeDrawer();
@@ -1133,7 +1203,6 @@ function renderProfile(user) {
 
 let profileUser = null;
 
-$("profile-btn").addEventListener("click", openProfile);
 $("profile-close-btn").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));
 
 function setSuccess(form, text) {
@@ -1242,7 +1311,7 @@ async function verifyPasswordCode() {
 
 $("pw-verify-btn").addEventListener("click", verifyPasswordCode);
 
-[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog, revealDialog].forEach((dialog) => {
+[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog, revealDialog, $("account-dialog"), $("entry-dialog"), $("detail-dialog")].forEach((dialog) => {
   dialog.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
   // Clicking the dimmed backdrop (outside the box) closes the popup.
   dialog.addEventListener("click", (event) => {
@@ -1533,6 +1602,436 @@ passwordForm.addEventListener("submit", (event) => {
       }),
     () => "Password updated successfully. Other devices have been logged out."
   );
+});
+
+// ---------- Bank accounts ----------
+// A user can have several accounts. Every credit (CR), debit (DR), hold and release is entered
+// by hand; the server computes the balances from those entries and refuses anything that would
+// make the available balance negative (no overdraft).
+
+let accounts = [];          // the user's accounts with their balances
+let currentAccount = null;  // selected account, with its entries
+
+const ENTRY_TYPES = {
+  CR: { label: "Credit", short: "CR", sign: "+", className: "cr" },
+  DR: { label: "Debit", short: "DR", sign: "−", className: "dr" },
+  HOLD: { label: "Hold", short: "Hold", sign: "", className: "hold" },
+  RELEASE: { label: "Release", short: "Release", sign: "", className: "release" },
+  TR_OUT: { label: "Transfer out", short: "Transfer out", sign: "−", className: "transfer", prefix: "To" },
+  TR_IN: { label: "Transfer in", short: "Transfer in", sign: "+", className: "transfer", prefix: "From" },
+};
+
+async function openAccounts({ accountId } = {}) {
+  closeDrawer();
+  showPanel("accounts");
+  await loadAccounts(accountId || (currentAccount && currentAccount.id));
+}
+
+function backToPlans() {
+  closeDrawer();
+  showPanel(currentPlan ? "plan" : "welcome");
+}
+
+async function loadAccounts(selectId) {
+  try {
+    accounts = (await api("/api/accounts")).accounts;
+  } catch (err) {
+    toast(err.message);
+    accounts = [];
+  }
+  const keep = accounts.find((a) => a.id === selectId) || accounts[0];
+  if (keep) await selectAccount(keep.id, { quiet: true });
+  else currentAccount = null;
+  renderAccounts();
+}
+
+async function selectAccount(id, { quiet = false } = {}) {
+  const changed = !currentAccount || currentAccount.id !== id;
+  try {
+    currentAccount = await api(`/api/accounts/${id}`);
+  } catch (err) {
+    toast(err.message);
+    return;
+  }
+  if (quiet) return;
+  closeDrawer();
+  renderAccounts();
+  if (changed) replayEnter($("account-detail"));
+  // Tablets: the list sits above the card, so bring the chosen account into view.
+  if (window.matchMedia("(min-width: 601px) and (max-width: 860px)").matches) {
+    $("accounts").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
+}
+
+// Left column: one card per account, like the plan cards.
+function renderAccountList() {
+  const list = $("account-list");
+  list.replaceChildren();
+  $("accounts-list-empty").hidden = accounts.length > 0;
+  const shown = accounts.filter(matchesAccountSearch);
+  if (accounts.length && !shown.length) {
+    list.append(el("li", { className: "no-match", textContent: "No accounts match your search." }));
+  }
+  shown.forEach((account) => {
+    const selected = Boolean(currentAccount && currentAccount.id === account.id);
+    const button = el(
+      "button",
+      {
+        type: "button",
+        className: "plan-item account-item" + (selected ? " active" : ""),
+        "--bank": bankColor(account.name),
+        title: account.name,
+        onclick: () => selectAccount(account.id),
+      },
+      el("span", { className: "account-item-name", textContent: account.name }),
+      el("span", { className: "plan-salary", textContent: formatINR(account.available) }),
+      el("span", {
+        className: "plan-meta",
+        textContent: account.on_hold ? `${formatINR(account.on_hold)} on hold` : "Available balance",
+      })
+    );
+    if (selected) button.setAttribute("aria-current", "true");
+    list.append(el("li", { className: "plan-row" }, button));
+  });
+}
+
+function renderAccounts() {
+  renderAccountList();
+  $("accounts-empty").hidden = accounts.length > 0;
+  const detail = $("account-detail");
+  detail.hidden = !currentAccount;
+  if (!currentAccount) return;
+  const acc = currentAccount;
+  detail.style.setProperty("--bank", bankColor(acc.name));
+  $("account-name").textContent = acc.name;
+  $("bal-available").textContent = formatINR(acc.available);
+  $("bal-hold").textContent = formatINR(acc.on_hold);
+  $("bal-cr").textContent = formatINR(acc.credits);
+  $("bal-dr").textContent = formatINR(acc.debits);
+
+  // Available balance after each entry, worked out from the oldest entry forward.
+  const AVAILABLE_CHANGE = { CR: 1, TR_IN: 1, RELEASE: 1, DR: -1, TR_OUT: -1, HOLD: -1 };
+  const balanceAfter = new Map();
+  let running = 0;
+  [...acc.entries].reverse().forEach((entry) => {
+    running += AVAILABLE_CHANGE[entry.kind] * entry.amount;
+    balanceAfter.set(entry.id, running);
+  });
+
+  const body = $("entries-body");
+  body.replaceChildren();
+  acc.entries.forEach((entry, index) => {
+    const type = ENTRY_TYPES[entry.kind];
+    const when = new Date(entry.created_at);
+    const row = el(
+        "tr",
+        {
+          "--i": index,
+          className: "entry-row",
+          tabIndex: 0,
+          title: "Show details",
+          onclick: () => openEntryDetail(entry, balanceAfter.get(entry.id)),
+          onkeydown: (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              openEntryDetail(entry, balanceAfter.get(entry.id));
+            }
+          },
+        },
+        el(
+          "td",
+          { className: "entry-date" },
+          el("time", {
+            dateTime: entry.created_at,
+            textContent: when.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, "-"),
+          }),
+          el("span", { className: "entry-time", textContent: when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) })
+        ),
+        // The other account of a transfer is shown in the entry's details (click the row).
+        el(
+          "td",
+          {},
+          el("span", { className: "entry-badge " + type.className, textContent: type.label + (type.short !== type.label ? ` (${type.short})` : "") })
+        ),
+        el(
+          "td",
+          { className: "num entry-amount " + type.className },
+          type.sign + formatINR(entry.amount),
+          el("span", { className: "entry-balance", textContent: `Bal ${formatINR(balanceAfter.get(entry.id))}` })
+        )
+      );
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-label", `${type.label} ${formatINR(entry.amount)}: show details`);
+    body.append(row);
+  });
+  $("entries-table").hidden = !acc.entries.length;
+  $("entries-empty").hidden = acc.entries.length > 0;
+}
+
+// Add account
+const accountDialog = $("account-dialog");
+const entryDialog = $("entry-dialog");
+
+function openAccountDialog() {
+  openDialog(accountDialog);
+}
+
+$("add-account-btn").addEventListener("click", openAccountDialog);
+$("empty-add-account-btn").addEventListener("click", openAccountDialog);
+$("list-add-account-btn").addEventListener("click", openAccountDialog);
+$("nav-accounts").addEventListener("click", () => openAccounts());
+$("nav-plans").addEventListener("click", backToPlans);
+
+// ---------- Search accounts ----------
+// Same search box as My Plans: matches the account name and its available balance.
+let accountQuery = "";
+
+function matchesAccountSearch(account) {
+  const q = accountQuery.trim().toLowerCase();
+  if (!q) return true;
+  const amount = formatINR(account.available);
+  return [account.name, amount, amount.replace(/[^0-9]/g, "")].join(" ").toLowerCase().includes(q);
+}
+
+function setAccountSearchOpen(open) {
+  const input = $("account-search");
+  const button = $("account-search-btn");
+  $("accounts-head").classList.toggle("searching", open);
+  button.setAttribute("aria-expanded", String(open));
+  button.title = open ? "Close Search" : "Search Accounts";
+  button.setAttribute("aria-label", button.title);
+  input.tabIndex = open ? 0 : -1;
+  if (open) {
+    input.focus({ preventScroll: true });
+  } else {
+    input.value = "";
+    if (accountQuery) {
+      accountQuery = "";
+      renderAccountList();
+    }
+  }
+}
+
+$("account-search-btn").addEventListener("click", () =>
+  setAccountSearchOpen(!$("accounts-head").classList.contains("searching"))
+);
+
+$("account-search").addEventListener("input", (event) => {
+  accountQuery = event.target.value;
+  renderAccountList();
+});
+
+$("account-search").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    setAccountSearchOpen(false);
+    $("account-search-btn").focus();
+  }
+});
+
+$("account-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  setError(form, "");
+  try {
+    const account = await withBusy(form, () =>
+      api("/api/accounts", { method: "POST", body: JSON.stringify({ name: form.name.value.trim() }) })
+    );
+    accountDialog.close();
+    closeDrawer();
+    toast(`Account “${account.name}” added.`);
+    await loadAccounts(account.id);
+  } catch (err) {
+    setError(form, err.message);
+  }
+});
+
+// Manual entries: one "Add Entry" popup; the user picks Credit, Debit, Place Hold or
+// Release Hold from four tiles, then enters the amount.
+function entryHint(kind) {
+  if (!currentAccount) return "";
+  if (!kind) return "Choose a type above.";
+  if (kind === "CR") return `Adds to the available balance (now ${formatINR(currentAccount.available)}).`;
+  if (kind === "DR") return `At most the available balance: ${formatINR(currentAccount.available)}.`;
+  if (kind === "HOLD") return `Moves money out of the available balance. At most ${formatINR(currentAccount.available)}.`;
+  if (kind === "TRANSFER") return `Moves money from ${currentAccount.name} to the account above. At most ${formatINR(currentAccount.available)}.`;
+  return `Moves money back to the available balance. At most ${formatINR(currentAccount.on_hold)} (on hold).`;
+}
+
+function openEntryDialog() {
+  if (!currentAccount) return;
+  openDialog(entryDialog, (form) => {
+    $("entry-account").textContent = `Account: ${currentAccount.name}`;
+    // Nothing on hold: Release Hold can't be used yet.
+    const release = form.querySelector("[name=kind][value=RELEASE]");
+    release.disabled = currentAccount.on_hold <= 0;
+    release.closest(".kind-tile").title = release.disabled ? "Nothing is on hold" : "";
+    // Transfer: only with more than one account; the list holds the user's other accounts.
+    const others = accounts.filter((a) => a.id !== currentAccount.id);
+    $("transfer-tile").hidden = others.length === 0;
+    $("transfer-to").replaceChildren(
+      ...others.map((a) => el("option", { value: a.id, textContent: `${a.name} (${formatINR(a.available)})` }))
+    );
+    $("transfer-to-field").hidden = true;
+    $("entry-hint").textContent = entryHint(null);
+  });
+  // Start on the title, not the first tile: a focus ring there looked like Credit was chosen.
+  $("entry-dialog-title").focus();
+}
+
+$("add-entry-btn").addEventListener("click", openEntryDialog);
+
+$("entry-form").addEventListener("change", (event) => {
+  if (event.target.name !== "kind") return;
+  $("entry-hint").textContent = entryHint(event.target.value);
+  $("transfer-to-field").hidden = event.target.value !== "TRANSFER";
+});
+
+$("entry-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  setError(form, "");
+  const picked = form.querySelector("[name=kind]:checked");
+  if (!picked) {
+    setError(form, "Choose the type of entry.");
+    form.querySelector("[name=kind]").focus();
+    return;
+  }
+  const kind = picked.value;
+  const amount = parseAmount(form.amount.value);
+  if (Number.isNaN(amount) || amount <= 0) {
+    setError(form, "Enter a whole-number amount greater than 0.");
+    form.amount.focus();
+    return;
+  }
+  // Same checks as the server, so the message shows without a round trip.
+  const limit = ["DR", "HOLD", "TRANSFER"].includes(kind)
+    ? currentAccount.available
+    : kind === "RELEASE" ? currentAccount.on_hold : Infinity;
+  if (amount > limit) {
+    setError(form, kind === "RELEASE"
+      ? `Only ${formatINR(limit)} is on hold.`
+      : `That is more than the available balance (${formatINR(limit)}).`);
+    form.amount.focus();
+    return;
+  }
+  if (kind === "TRANSFER") return submitTransfer(form, amount);
+  try {
+    const account = await withBusy(form, () =>
+      api(`/api/accounts/${currentAccount.id}/entries`, { method: "POST", body: JSON.stringify({ kind, amount }) })
+    );
+    entryDialog.close();
+    currentAccount = account;
+    $("entries-scroll").scrollTop = 0; // the new entry is at the top
+    const index = accounts.findIndex((a) => a.id === account.id);
+    if (index !== -1) accounts[index] = { ...accounts[index], ...account };
+    renderAccounts();
+    const done = { CR: "Credit added", DR: "Debit added", HOLD: "Amount placed on hold", RELEASE: "Hold released" }[kind];
+    toast(`${done}: ${formatINR(amount)}.`);
+  } catch (err) {
+    setError(form, err.message);
+  }
+});
+
+// Transfer between two of the user's accounts: both balances change, so reload the list too.
+async function submitTransfer(form, amount) {
+  const to = accounts.find((a) => a.id === Number(form.to_account.value));
+  if (!to) {
+    setError(form, "Choose the account to transfer to.");
+    return;
+  }
+  try {
+    await withBusy(form, () =>
+      api(`/api/accounts/${currentAccount.id}/transfer`, {
+        method: "POST",
+        body: JSON.stringify({ to_account_id: to.id, amount }),
+      })
+    );
+    entryDialog.close();
+    $("entries-scroll").scrollTop = 0;
+    await loadAccounts(currentAccount.id);
+    toast(`Transferred ${formatINR(amount)} to ${to.name}.`);
+  } catch (err) {
+    setError(form, err.message);
+  }
+}
+
+// ---------- Entry details / delete ----------
+// Click a transaction: everything about it, and Delete Entry. The first click on Delete
+// explains what will happen; the second deletes. A transfer is deleted from both accounts.
+const detailDialog = $("detail-dialog");
+let detailEntry = null;
+let deleteArmed = false;
+
+function openEntryDetail(entry, balance) {
+  detailEntry = entry;
+  deleteArmed = false;
+  const type = ENTRY_TYPES[entry.kind];
+  const form = $("detail-form");
+  const when = new Date(entry.created_at);
+  setError(form, "");
+  $("detail-warning").hidden = true;
+  const del = $("detail-delete");
+  del.textContent = "Delete Entry";
+  del.className = "btn btn-danger-ghost";
+
+  $("detail-badge").className = "entry-badge " + type.className;
+  $("detail-badge").textContent = type.label + (type.short !== type.label ? ` (${type.short})` : "");
+  $("detail-amount").className = "detail-amount entry-amount " + type.className;
+  $("detail-amount").textContent = type.sign + formatINR(entry.amount);
+
+  const rows = [
+    ["Account", currentAccount.name],
+    ["Date", when.toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })],
+    ["Time", when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })],
+    ["Balance After", formatINR(balance)],
+  ];
+  if (type.prefix) rows.splice(1, 0, [type.prefix === "To" ? "Transferred To" : "Received From", entry.counterpart || "A deleted account"]);
+  $("detail-list").replaceChildren(
+    ...rows.map(([label, value]) =>
+      el("div", { className: label === "Date" || label === "Time" ? "" : "wide" },
+        el("dt", { textContent: label }),
+        el("dd", { textContent: value }))
+    )
+  );
+  detailDialog.showModal();
+  $("detail-title").focus();
+}
+
+$("detail-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const entry = detailEntry;
+  if (!entry) return;
+  const isTransfer = entry.kind === "TR_OUT" || entry.kind === "TR_IN";
+  if (!deleteArmed) {
+    deleteArmed = true;
+    const warning = $("detail-warning");
+    warning.textContent = isTransfer
+      ? `This deletes the transfer from both accounts: this entry and the matching “${entry.kind === "TR_OUT" ? "Transfer in" : "Transfer out"}” entry in ${entry.counterpart || "the other account"}. Both balances are recalculated. This can't be undone.`
+      : "This deletes the entry and recalculates the balances. This can't be undone.";
+    warning.hidden = false;
+    const del = $("detail-delete");
+    del.textContent = "Yes, Delete";
+    del.className = "btn btn-danger";
+    del.focus();
+    return;
+  }
+  setError(form, "");
+  try {
+    await withBusy(form, () => api(`/api/accounts/${currentAccount.id}/entries/${entry.id}`, { method: "DELETE" }));
+    detailDialog.close();
+    await loadAccounts(currentAccount.id);
+    toast(isTransfer ? "Transfer deleted from both accounts." : "Entry deleted.");
+  } catch (err) {
+    // Refused (e.g. a balance would go below ₹0): show why, and go back to the first step.
+    deleteArmed = false;
+    $("detail-warning").hidden = true;
+    const del = $("detail-delete");
+    del.textContent = "Delete Entry";
+    del.className = "btn btn-danger-ghost";
+    setError(form, err.message);
+  }
 });
 
 // ---------- Plan editor ----------

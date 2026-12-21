@@ -789,6 +789,237 @@ def import_samples():
     return jsonify(added=added)
 
 
+# ---------- Bank accounts (always scoped to the logged-in user) ----------
+# Every credit, debit, hold and release is entered by hand; nothing is generated from plans.
+# Balances are computed from the entries, so they always match the recorded history:
+#   on hold = HOLD - RELEASE,  available = CR + TR_IN - DR - TR_OUT - on hold.
+# A transfer between two of the user's accounts is a TR_OUT / TR_IN pair.
+
+MAX_ACCOUNT_NAME = 60
+MAX_ACCOUNTS = 50
+MAX_ENTRY_AMOUNT = 1_000_000_000
+ENTRY_KINDS = {"CR", "DR", "HOLD", "RELEASE"}
+
+BALANCES_SQL = """
+    SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'CR'), 0)::bigint      AS credits,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'DR'), 0)::bigint      AS debits,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'HOLD'), 0)::bigint    AS held,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'RELEASE'), 0)::bigint AS released,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_IN'), 0)::bigint   AS transfers_in,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_OUT'), 0)::bigint  AS transfers_out
+      FROM bank_entries WHERE account_id = %s"""
+
+
+def clean_amount(value):
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ApiError("Amount must be a whole number.")
+    if value <= 0:
+        raise ApiError("Amount must be greater than 0.")
+    if value > MAX_ENTRY_AMOUNT:
+        raise ApiError("Amount is too large.")
+    return value
+
+
+def balances(db, account_id):
+    row = db.execute(BALANCES_SQL, (account_id,)).fetchone()
+    on_hold = row["held"] - row["released"]
+    return {
+        "available": row["credits"] + row["transfers_in"] - row["debits"] - row["transfers_out"] - on_hold,
+        "on_hold": on_hold,
+        "credits": row["credits"],
+        "debits": row["debits"],
+        "transfers_in": row["transfers_in"],
+        "transfers_out": row["transfers_out"],
+    }
+
+
+def owned_account(db, account_id, lock=False):
+    """The account, only if it belongs to the logged-in user. lock=True holds a row lock until
+    the transaction ends, so two entries saved at the same moment can't both spend the same money."""
+    row = db.execute(
+        "SELECT id, name, created_at FROM bank_accounts WHERE id = %s AND user_id = %s"
+        + (" FOR UPDATE" if lock else ""),
+        (account_id, session["user_id"]),
+    ).fetchone()
+    if row is None:
+        raise ApiError("Bank account not found.", 404)
+    return row
+
+
+def account_json(db, row):
+    return {"id": row["id"], "name": row["name"], "created_at": row["created_at"].isoformat(),
+            **balances(db, row["id"])}
+
+
+def clean_account_name(value):
+    name = " ".join(str(value or "").split())
+    if not name:
+        raise ApiError("Account name is required.")
+    if len(name) > MAX_ACCOUNT_NAME:
+        raise ApiError(f"Account name: at most {MAX_ACCOUNT_NAME} characters.")
+    return name
+
+
+@app.get("/api/accounts")
+@login_required
+def list_accounts():
+    db = get_db()
+    rows = db.execute(
+        "SELECT id, name, created_at FROM bank_accounts WHERE user_id = %s ORDER BY created_at, id",
+        (session["user_id"],),
+    ).fetchall()
+    return jsonify(accounts=[account_json(db, row) for row in rows])
+
+
+@app.post("/api/accounts")
+@login_required
+def create_account():
+    name = clean_account_name(json_body().get("name"))
+    db = get_db()
+    count = db.execute(
+        "SELECT COUNT(*) AS n FROM bank_accounts WHERE user_id = %s", (session["user_id"],)
+    ).fetchone()["n"]
+    if count >= MAX_ACCOUNTS:
+        raise ApiError(f"You can have at most {MAX_ACCOUNTS} bank accounts.")
+    try:
+        row = db.execute(
+            "INSERT INTO bank_accounts (user_id, name) VALUES (%s, %s) RETURNING id, name, created_at",
+            (session["user_id"], name),
+        ).fetchone()
+    except errors.UniqueViolation:
+        raise ApiError(f'You already have an account called "{name}".', 409)
+    return jsonify(account_json(db, row)), 201
+
+
+@app.get("/api/accounts/<int:account_id>")
+@login_required
+def get_account(account_id):
+    db = get_db()
+    account = account_json(db, owned_account(db, account_id))
+    entries = db.execute(
+        """SELECT e.id, e.kind, e.amount, e.created_at, c.name AS counterpart
+             FROM bank_entries e LEFT JOIN bank_accounts c ON c.id = e.counterpart_id
+            WHERE e.account_id = %s ORDER BY e.created_at DESC, e.id DESC""",
+        (account_id,),
+    ).fetchall()
+    for entry in entries:
+        entry["created_at"] = entry["created_at"].isoformat()
+    account["entries"] = entries
+    return jsonify(account)
+
+
+@app.post("/api/accounts/<int:account_id>/entries")
+@login_required
+def add_entry(account_id):
+    """Record one manual credit (CR), debit (DR), hold or release on the account."""
+    data = json_body()
+    kind = str(data.get("kind", "")).strip().upper()
+    if kind not in ENTRY_KINDS:
+        raise ApiError("Choose Credit, Debit, Hold or Release.")
+    amount = clean_amount(data.get("amount"))
+
+    db = get_db()
+    with db.transaction():
+        owned_account(db, account_id, lock=True)
+        current = balances(db, account_id)
+        # No overdraft: a debit or hold may not take the available balance below zero.
+        if kind == "DR" and amount > current["available"]:
+            raise ApiError(f"Debit is more than the available balance (₹{current['available']:,}).")
+        if kind == "HOLD" and amount > current["available"]:
+            raise ApiError(f"Hold is more than the available balance (₹{current['available']:,}).")
+        if kind == "RELEASE" and amount > current["on_hold"]:
+            raise ApiError(f"Release is more than the amount on hold (₹{current['on_hold']:,}).")
+        db.execute("INSERT INTO bank_entries (account_id, kind, amount) VALUES (%s, %s, %s)",
+                   (account_id, kind, amount))
+    return get_account(account_id), 201
+
+
+@app.post("/api/accounts/<int:account_id>/transfer")
+@login_required
+def transfer(account_id):
+    """Move money from this account's available balance to another of the user's accounts."""
+    data = json_body()
+    to_id = data.get("to_account_id")
+    if isinstance(to_id, bool) or not isinstance(to_id, int):
+        raise ApiError("Choose the account to transfer to.")
+    if to_id == account_id:
+        raise ApiError("Choose a different account to transfer to.")
+    amount = clean_amount(data.get("amount"))
+
+    db = get_db()
+    with db.transaction():
+        # Lock both accounts, always in id order, so two opposite transfers can't deadlock.
+        for acc_id in sorted((account_id, to_id)):
+            owned_account(db, acc_id, lock=True)
+        available = balances(db, account_id)["available"]
+        if amount > available:
+            raise ApiError(f"Transfer is more than the available balance (₹{available:,}).")
+        insert = """INSERT INTO bank_entries (account_id, kind, amount, counterpart_id, pair_id)
+                    VALUES (%s, %s, %s, %s, %s) RETURNING id"""
+        out_id = db.execute(insert, (account_id, "TR_OUT", amount, to_id, None)).fetchone()["id"]
+        in_id = db.execute(insert, (to_id, "TR_IN", amount, account_id, out_id)).fetchone()["id"]
+        db.execute("UPDATE bank_entries SET pair_id = %s WHERE id = %s", (in_id, out_id))
+    return get_account(account_id), 201
+
+
+# How each kind of entry changes the available balance and the amount on hold.
+AVAILABLE_CHANGE = {"CR": 1, "TR_IN": 1, "RELEASE": 1, "DR": -1, "TR_OUT": -1, "HOLD": -1}
+HOLD_CHANGE = {"HOLD": 1, "RELEASE": -1}
+
+
+def history_stays_valid(db, account_id, removed_ids):
+    """True if, without `removed_ids`, the account's available balance and amount on hold
+    never go below zero at any point in its history (no overdraft, never)."""
+    rows = db.execute(
+        "SELECT id, kind, amount FROM bank_entries WHERE account_id = %s ORDER BY created_at, id", (account_id,)
+    ).fetchall()
+    available = on_hold = 0
+    for row in rows:
+        if row["id"] in removed_ids:
+            continue
+        available += AVAILABLE_CHANGE[row["kind"]] * row["amount"]
+        on_hold += HOLD_CHANGE.get(row["kind"], 0) * row["amount"]
+        if available < 0 or on_hold < 0:
+            return False
+    return True
+
+
+@app.delete("/api/accounts/<int:account_id>/entries/<int:entry_id>")
+@login_required
+def delete_entry(account_id, entry_id):
+    """Delete one entry; a transfer is deleted together with its other half. Balances are
+    computed from the entries, so every balance (and the running balances) follow."""
+    db = get_db()
+    find = """SELECT e.id, e.kind, e.pair_id FROM bank_entries e JOIN bank_accounts a ON a.id = e.account_id
+               WHERE e.id = %s AND e.account_id = %s AND a.user_id = %s"""
+    entry = db.execute(find, (entry_id, account_id, session["user_id"])).fetchone()
+    if entry is None:
+        raise ApiError("Entry not found.", 404)
+
+    with db.transaction():
+        ids, affected = {entry_id}, {account_id}
+        if entry["pair_id"]:
+            pair = db.execute(
+                "SELECT id, account_id FROM bank_entries WHERE id = %s", (entry["pair_id"],)
+            ).fetchone()
+            if pair:
+                ids.add(pair["id"])
+                affected.add(pair["account_id"])
+        # Lock every account involved (id order, like transfers), then check the entry is still there.
+        names = {acc_id: owned_account(db, acc_id, lock=True)["name"] for acc_id in sorted(affected)}
+        if db.execute(find, (entry_id, account_id, session["user_id"])).fetchone() is None:
+            raise ApiError("Entry not found.", 404)
+        for acc_id in sorted(affected):
+            if not history_stays_valid(db, acc_id, ids):
+                raise ApiError(
+                    f"Can't delete this entry: {names[acc_id]} would go below ₹0. "
+                    "Delete the later entries that use this money first.",
+                    409,
+                )
+        db.execute("DELETE FROM bank_entries WHERE id = ANY(%s)", (list(ids),))
+    return jsonify(deleted=sorted(ids), accounts=sorted(affected))
+
+
 # ---------- Static site ----------
 
 @app.get("/")
