@@ -3214,7 +3214,19 @@ body:not(.section-accounts) #accounts-drawer {
   padding: 0 22px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; /* scrolls with wheel, touch and keyboard, but shows no scrollbar */
+}
+
+.entries-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entries-scroll {
+    scroll-behavior: auto;
+  }
 }
 
 /* Column names stick to the top of the scrolling list. */
