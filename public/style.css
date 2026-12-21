@@ -3457,10 +3457,6 @@ body:not(.section-accounts) #accounts-drawer {
   outline: none;
 }
 
-/* Transfers: purple badge and amount, with the other account under the badge. */
-.entry-badge.transfer,
-.entry-amount.transfer { --c: var(--buffer); }
-
 /* Transactions are clickable: they open the entry's details. */
 .entry-row {
   cursor: pointer;
