@@ -1629,8 +1629,8 @@ const ENTRY_TYPES = {
   DR: { label: "Debit", short: "DR", sign: "−", className: "dr" },
   HOLD: { label: "Hold", short: "Hold", sign: "", className: "hold" },
   RELEASE: { label: "Release", short: "Release", sign: "", className: "release" },
-  TR_OUT: { label: "Transfer out", short: "Transfer out", sign: "−", className: "transfer", prefix: "To" },
-  TR_IN: { label: "Transfer in", short: "Transfer in", sign: "+", className: "transfer", prefix: "From" },
+  TR_OUT: { label: "Transfer out", short: "Transfer out", sign: "−", className: "dr", prefix: "To" },
+  TR_IN: { label: "Transfer in", short: "Transfer in", sign: "+", className: "cr", prefix: "From" },
 };
 
 let accountsLoaded = false; // true once the accounts have been fetched for this login
