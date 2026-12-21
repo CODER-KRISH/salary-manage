@@ -37,8 +37,8 @@ function updateThemeButtons({ spin = false } = {}) {
   document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
     button.innerHTML = dark ? SUN_SVG : MOON_SVG;
     // Buttons with data-label (the phone drawer) also say what they switch to.
-    if ("label" in button.dataset) button.insertAdjacentHTML("beforeend", `<span>${dark ? "Light Mode" : "Dark Mode"}</span>`);
-    button.title = dark ? "Switch to Light Mode" : "Switch to Dark Mode";
+    if ("label" in button.dataset) button.insertAdjacentHTML("beforeend", `<span>${dark ? "White Mode" : "Dark Mode"}</span>`);
+    button.title = dark ? "Switch to White Mode" : "Switch to Dark Mode";
     button.setAttribute("aria-label", button.title);
     if (spin && !reduceMotion.matches) {
       button.firstChild.animate(
@@ -537,11 +537,13 @@ function showPanel(name) {
   replayEnter(panels[name]);
   // The left column follows the section; Profile keeps whichever list was showing.
   if (name !== "profile") setSection(name === "accounts" ? "accounts" : "plans");
-  // Header link shows when the Bank Accounts section is open.
-  const nav = $("nav-accounts");
-  nav.classList.toggle("active", name === "accounts");
-  if (name === "accounts") nav.setAttribute("aria-current", "page");
-  else nav.removeAttribute("aria-current");
+  // Header links: the open section is highlighted.
+  const accountsOn = document.body.classList.contains("section-accounts");
+  [[$("nav-plans"), !accountsOn], [$("nav-accounts"), accountsOn]].forEach(([link, on]) => {
+    link.classList.toggle("active", on);
+    if (on) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
 }
 
 async function loadPlans() {
@@ -805,27 +807,29 @@ async function editPlan(id) {
 }
 
 // Avatar menu. Name, username and password are changed on the Profile page.
-//   Laptop / tablet: Profile, Dark / Light Mode, Log Out.
-//   Phones: Create Plan, Add Account, Profile (theme and Log Out are on the Profile page).
-$("profile-btn").addEventListener("click", () =>
+//   Laptop / tablet: Profile, White / Dark Mode, Log Out.
+//   Phones: Profile, Create Plan, Add Account, White / Dark Mode, Log Out.
+$("profile-btn").addEventListener("click", () => {
+  // Says what it switches to: White Mode while dark, Dark Mode while white.
+  const theme =
+    currentTheme() === "dark"
+      ? { label: "White Mode", icon: SUN_SVG, action: () => setTheme("light") }
+      : { label: "Dark Mode", icon: MOON_SVG, action: () => setTheme("dark") };
+  const profile = { label: "Profile", icon: USER_SVG, action: openProfile };
+  const logout = { label: "Log Out", icon: LOGOUT_SVG, danger: true, action: logOut };
   openPopMenu(
     $("profile-btn"),
     phoneQuery.matches
       ? [
+          profile,
           { label: "Create Plan", icon: PLUS_SVG, action: () => openEditor(null) },
           { label: "Add Account", icon: BANK_SVG, action: addAccountFromMenu },
-          { label: "Profile", icon: USER_SVG, action: openProfile },
+          theme,
+          logout,
         ]
-      : [
-          { label: "Profile", icon: USER_SVG, action: openProfile },
-          // Says what it switches to: Light Mode while dark, Dark Mode while light.
-          currentTheme() === "dark"
-            ? { label: "Light Mode", icon: SUN_SVG, action: () => setTheme("light") }
-            : { label: "Dark Mode", icon: MOON_SVG, action: () => setTheme("dark") },
-          { label: "Log Out", icon: LOGOUT_SVG, danger: true, action: logOut },
-        ]
-  )
-);
+      : [profile, theme, logout]
+  );
+});
 
 // Phones, avatar menu → Add Account: go to the accounts section, then ask for the name.
 async function addAccountFromMenu() {
@@ -1662,7 +1666,11 @@ function renderAccountList() {
   const list = $("account-list");
   list.replaceChildren();
   $("accounts-list-empty").hidden = accounts.length > 0;
-  accounts.forEach((account) => {
+  const shown = accounts.filter(matchesAccountSearch);
+  if (accounts.length && !shown.length) {
+    list.append(el("li", { className: "no-match", textContent: "No accounts match your search." }));
+  }
+  shown.forEach((account) => {
     const selected = Boolean(currentAccount && currentAccount.id === account.id);
     const button = el(
       "button",
@@ -1738,7 +1746,54 @@ $("add-account-btn").addEventListener("click", openAccountDialog);
 $("empty-add-account-btn").addEventListener("click", openAccountDialog);
 $("list-add-account-btn").addEventListener("click", openAccountDialog);
 $("nav-accounts").addEventListener("click", () => openAccounts());
-$("accounts-back").addEventListener("click", backToPlans);
+$("nav-plans").addEventListener("click", backToPlans);
+
+// ---------- Search accounts ----------
+// Same search box as My Plans: matches the account name and its available balance.
+let accountQuery = "";
+
+function matchesAccountSearch(account) {
+  const q = accountQuery.trim().toLowerCase();
+  if (!q) return true;
+  const amount = formatINR(account.available);
+  return [account.name, amount, amount.replace(/[^0-9]/g, "")].join(" ").toLowerCase().includes(q);
+}
+
+function setAccountSearchOpen(open) {
+  const input = $("account-search");
+  const button = $("account-search-btn");
+  $("accounts-head").classList.toggle("searching", open);
+  button.setAttribute("aria-expanded", String(open));
+  button.title = open ? "Close Search" : "Search Accounts";
+  button.setAttribute("aria-label", button.title);
+  input.tabIndex = open ? 0 : -1;
+  if (open) {
+    input.focus({ preventScroll: true });
+  } else {
+    input.value = "";
+    if (accountQuery) {
+      accountQuery = "";
+      renderAccountList();
+    }
+  }
+}
+
+$("account-search-btn").addEventListener("click", () =>
+  setAccountSearchOpen(!$("accounts-head").classList.contains("searching"))
+);
+
+$("account-search").addEventListener("input", (event) => {
+  accountQuery = event.target.value;
+  renderAccountList();
+});
+
+$("account-search").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    setAccountSearchOpen(false);
+    $("account-search-btn").focus();
+  }
+});
 
 $("account-form").addEventListener("submit", async (event) => {
   event.preventDefault();

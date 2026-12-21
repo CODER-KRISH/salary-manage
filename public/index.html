@@ -98,8 +98,12 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="brand"><span class="logo">₹</span> Salary Manager</div>
-        <!-- Laptop / tablet: main navigation after the brand. Phones: Bank Accounts is in the ⋮ menu. -->
+        <!-- Laptop / tablet: main navigation after the brand. Phones: Plans / Accounts tabs in the ☰ drawer. -->
         <nav class="topnav" aria-label="Main">
+          <button type="button" class="nav-link" id="nav-plans">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+            <span>My Plans</span>
+          </button>
           <button type="button" class="nav-link" id="nav-accounts">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>
             <span>Bank Accounts</span>
@@ -109,8 +113,9 @@
       <!-- Centre of the top bar: the @username -->
       <span class="topbar-handle" id="top-handle"></span>
       <div class="user">
-        <!-- Profile menu. Laptop: Profile, Dark / Light Mode, Log Out.
-             Phones: Create Plan, Add Account, Profile. Name / username / password are on the Profile page. -->
+        <!-- Profile menu. Laptop: Profile, White / Dark Mode, Log Out.
+             Phones: Profile, Create Plan, Add Account, White / Dark Mode, Log Out.
+             Name / username / password are on the Profile page. -->
         <button type="button" class="profile-btn" id="profile-btn" title="Profile Menu" aria-label="Open Profile Menu"
           aria-haspopup="menu" aria-expanded="false">
           <span class="avatar" id="user-avatar"></span>
@@ -172,10 +177,14 @@
             <span>Accounts</span>
           </button>
         </div>
-        <div class="sidebar-head">
-          <button type="button" class="head-btn" id="accounts-back" title="Back to My Plans" aria-label="Back to My Plans">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        <!-- [search] ..... Bank Accounts ..... [+] (laptop) / [x] (phone), like My Plans -->
+        <div class="sidebar-head" id="accounts-head">
+          <button type="button" class="head-btn search-btn" id="account-search-btn" title="Search Accounts"
+            aria-label="Search Accounts" aria-controls="account-search" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           </button>
+          <input type="search" class="plan-search" id="account-search" placeholder="Search Accounts"
+            aria-label="Search Accounts" autocomplete="off" tabindex="-1">
           <div class="sidebar-title">
             <h2>Bank Accounts</h2>
           </div>

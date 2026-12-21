@@ -13,12 +13,13 @@ Each user logs in with a username and password and only sees their own plans, wh
 - Delete several plans at once: tick the checkbox next to **My plans** to select all, untick the ones to keep, click **Delete**
 - Import an example plan (₹14,800, dated 01-01-2026) to get started
 - Profile page: change name, username, password and recovery code
-- Avatar menu (top right). Laptop: Profile, Dark / Light Mode, Log Out. Phones: Create Plan, Add Account, Profile.
+- Avatar menu (top right). Laptop: Profile, White / Dark Mode, Log Out.
+  Phones: Profile, Create Plan, Add Account, White / Dark Mode, Log Out.
   Name, username, password and recovery code are changed on the Profile page
 - Bank accounts: several accounts per user, each with its Available Balance, On-Hold Amount, total Credits (CR)
   and total Debits (DR). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
   A debit or hold can't make the available balance negative, and a release can't exceed the amount on hold.
-  Desktop: **Bank Accounts** link in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
+  Desktop: **My Plans** / **Bank Accounts** links in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
 - Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
 - Compact phone layout: plans shown as salary chips, plan date next to the plan name
 
@@ -215,9 +216,9 @@ There is no automated test suite yet. After starting the app, go through this ch
 
 ### Profile
 10. Click your avatar (top right). On a laptop the menu has **Profile**, **Dark / Light Mode** and **Log Out**;
-    on a phone it has **Create Plan**, **Add Account** and **Profile**.
+    on a phone it has **Profile**, **Create Plan**, **Add Account**, **White / Dark Mode** and **Log Out**.
     The Profile page has **Edit Name**, **Recovery Code**, **Change Username** and **Change Password**
-    (each opens its form with Save and Cancel); on phones the theme and Log Out buttons are in its top-right corner.
+    (each opens its form with Save and Cancel). On phones Back, theme and Log Out are icon buttons in its corners.
 11. **Forgot password:** log out, click **Forgot username or password?**, and use your recovery code to set a
     new password.
 
@@ -227,7 +228,8 @@ There is no automated test suite yet. After starting the app, go through this ch
     With no accounts you see an empty state; click **Add Your First Account** (or **+**) and give it a name.
 13. Add a second account: both appear in the list on the left; click one to show it on the right.
     Its name, balances, **Add Entry** and the **Transactions** heading stay put; only the entries scroll.
-    The back arrow at the top of the list returns to your plans. On phones **Add Entry** is just a **+** button.
+    The search button at the top of the list filters accounts by name or balance. **My Plans** in the header
+    (phones: the **Plans** tab) returns to your plans. On phones **Add Entry** is just a **+** button.
 14. Click **Add Entry**, pick a type tile and enter an amount:
     **+ Credit (CR)** ₹10,000 → Available ₹10,000, Credits ₹10,000.
     **− Debit (DR)** ₹2,000 → Available ₹8,000, Debits ₹2,000.

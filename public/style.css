@@ -2660,16 +2660,43 @@ tfoot .num {
     cursor: default !important;
   }
 
-  /* Profile: Edit Name / Recovery Code / Change Username / Change Password as a 2 x 2 grid. */
+  /* Profile: Edit Name / Recovery Code / Change Username / Change Password as 2 x 2 tiles:
+     icon on top, label under it, on the same surface colour as the detail tiles above. */
   .profile-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    gap: 10px;
   }
 
   .profile-actions .btn {
-    padding: 10px 8px;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 84px;
+    padding: 14px 8px;
     font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+
+  .profile-actions .btn svg {
+    width: 22px;
+    height: 22px;
+    padding: 7px;
+    box-sizing: content-box;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 10px;
+  }
+
+  .profile-actions .btn:hover {
+    color: var(--text);
+    background: var(--field);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   }
 
   .profile-head .card-back {
@@ -2682,15 +2709,50 @@ tfoot .num {
     right: 14px;
   }
 
-  /* Phones switch theme and log out from the profile card's top-right corner:
-     the theme button is icon-only, and the photo starts below that button row. */
-  .profile-corner [data-theme-toggle] {
-    width: 34px;
+  /* Profile corners on phones: Back, theme and Log Out are matching 38px square icon tiles
+     (no text); the photo starts below that row. */
+  .profile-head .card-back,
+  .profile-corner .theme-btn {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
     padding: 0;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
   }
 
-  .profile-corner [data-theme-toggle] span {
+  .profile-head .card-back span,
+  .profile-corner .theme-btn span {
     display: none;
+  }
+
+  .profile-head .card-back svg,
+  .profile-corner .theme-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .profile-head .card-back:hover,
+  .profile-corner .theme-btn:hover {
+    background: var(--field);
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+    transform: none;
+  }
+
+  /* Log Out tile in the danger colour, so it can't be mistaken for the others. */
+  .profile-corner .profile-logout {
+    color: var(--danger);
+    background: var(--danger-soft);
+    border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+  }
+
+  .profile-corner .profile-logout:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: var(--danger);
   }
 
   .profile-head {
@@ -3011,8 +3073,13 @@ tfoot .num {
 
 /* Keep the centred @username clear of the brand + nav on the left and the avatar on the right. */
 .topbar-handle {
-  max-width: max(0px, calc(100% - 760px));
+  max-width: max(0px, calc(100% - 1000px));
 }
+
+.topnav {
+  gap: 4px;
+}
+
 
 /* Laptops / tablets with less room: the nav link shows only its icon (name stays in its tooltip). */
 @media (max-width: 1023px) and (min-width: 601px) {
@@ -3028,7 +3095,7 @@ tfoot .num {
   }
 
   .topbar-handle {
-    max-width: max(0px, calc(100% - 500px));
+    max-width: max(0px, calc(100% - 580px));
   }
 }
 
@@ -3482,13 +3549,10 @@ body:not(.section-accounts) #accounts-drawer {
     height: 18px;
   }
 
-  /* Accounts drawer head: [Bank Accounts ..... + ✕]; back to the plans is in the ⋮ menu. */
-  #accounts-back {
-    display: none;
-  }
-
+  /* Accounts drawer head: [search] ..... Bank Accounts ..... [✕], like My Plans: no + here
+     (Add Account is in the avatar menu). */
   .head-add {
-    margin-left: auto;
+    display: none;
   }
 
   /* Selected account: compact fixed part, so the entries keep most of the screen. */
