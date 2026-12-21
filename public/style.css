@@ -3017,34 +3017,130 @@ tfoot .num {
   }
 }
 
-/* ---------- Bank Accounts panel ---------- */
-.accounts {
-  scroll-margin-top: calc(var(--topbar-h, 67px) + 12px); /* clear of the sticky top bar */
+/* ---------- Bank Accounts section ----------
+   Same layout as the plans: accounts list on the left (phones: a drawer), the selected
+   account on the right. Only one of the two sidebars shows, depending on the section. */
+body.section-accounts #plans-drawer,
+body:not(.section-accounts) #accounts-drawer {
+  display: none;
 }
 
-.accounts-head {
+/* Accounts list head: [back to plans] ..... Bank Accounts ..... [+] */
+.accounts-sidebar .sidebar-head {
+  justify-content: space-between;
+}
+
+.accounts-sidebar .head-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.head-add {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  margin-left: auto;
+}
+
+.head-add svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Account card in the list: [● name] / available balance / on hold, like a plan card. */
+.account-item {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 1px;
+}
+
+.account-item-name {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-.accounts-head .card-back {
-  align-self: center;
-}
-
-.accounts-title {
-  flex: 1;
+  gap: 8px;
   min-width: 0;
+  overflow: hidden;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.accounts-title h1 {
-  margin: 2px 0 0;
-  font-size: 1.35rem;
-}
-
-.accounts-head .btn {
+/* The bank's colour (same as in the plan breakdown). */
+.account-item-name::before {
+  content: "";
   flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bank, var(--accent));
+}
+
+.account-item .account-item-name { grid-column: 1; grid-row: 1; }
+
+.account-item .plan-salary {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 1.05rem;
+}
+
+.account-item .plan-meta {
+  grid-column: 1;
+  grid-row: 3;
+  padding-right: 0;
+}
+
+/* Selected account card: fills the space under the top bar exactly. The header, balances and
+   the Transactions heading stay put; only the entries (.entries-scroll) move. */
+#accounts:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--topbar-h, 67px) - 2 * var(--layout-pad));
+  height: calc(100dvh - var(--topbar-h, 67px) - 2 * var(--layout-pad));
+  min-height: 360px;
+  margin-bottom: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--card); /* solid, so rows scrolling under the column names don't show through */
+}
+
+#accounts > .empty-state {
+  flex: 1;
+  justify-content: center;
+  margin: 22px;
+}
+
+.account-detail:not([hidden]) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.account-fixed {
+  flex-shrink: 0;
+  padding: 22px 22px 0;
+}
+
+.entries-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 22px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* Column names stick to the top of the scrolling list. */
+.entries-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
 }
 
 /* Empty states */
@@ -3084,93 +3180,33 @@ tfoot .num {
   border-radius: 12px;
 }
 
-/* Account picker: one card per account; the selected one is highlighted. */
-.account-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 10px;
-  margin-bottom: 20px;
+/* Header of the selected account: [Bank Account / ● name] ......... [+ Add Entry] */
+.account-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
 }
 
-.account-chip {
-  position: relative;
-  display: grid;
-  gap: 2px;
+.account-title {
+  flex: 1;
   min-width: 0;
-  padding: 12px 14px 12px 18px;
-  font: inherit;
-  text-align: left;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  cursor: pointer;
-  overflow: hidden;
-  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), transform 0.15s var(--ease);
-  animation: fade-up 0.3s var(--ease) backwards;
-  animation-delay: calc(var(--i, 0) * 40ms);
 }
 
-/* Colour strip on the left: the bank's colour (same as in the plan breakdown). */
-.account-chip::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 5px;
-  background: var(--bank, var(--accent));
+.account-detail-head .btn {
+  flex-shrink: 0;
 }
 
-.account-chip:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  transform: translateY(-1px);
-}
-
-.account-chip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.account-chip.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
-.account-chip-name {
-  overflow: hidden;
-  font-size: 0.9rem;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.account-chip-balance {
-  font-size: 1.1rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.account-chip-label {
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
-/* Selected account */
-.account-detail {
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
-}
-
-.account-detail-head h2 {
+.account-detail-head h1 {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 2px 0 14px;
-  font-size: 1.15rem;
+  margin: 2px 0 0;
+  font-size: 1.35rem;
   overflow-wrap: anywhere;
 }
 
-.account-detail-head h2::before {
+.account-detail-head h1::before {
   content: "";
   flex-shrink: 0;
   width: 12px;
@@ -3225,15 +3261,8 @@ tfoot .num {
   font-size: 1.45rem;
 }
 
-.account-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 22px;
-}
-
 .entries-title {
-  margin: 0 0 6px;
+  margin: 0 0 2px;
   font-size: 1rem;
 }
 
@@ -3342,6 +3371,17 @@ tfoot .num {
   cursor: not-allowed;
 }
 
+/* Wide screens: the page doesn't scroll; the account card fills the content column. */
+@media (min-width: 1200px) {
+  .content:has(> #accounts:not([hidden])) {
+    overflow: hidden;
+  }
+
+  #accounts:not([hidden]) {
+    height: 100%;
+  }
+}
+
 /* Tablet and smaller: two balances per row. */
 @media (max-width: 1100px) {
   .balance-grid {
@@ -3368,48 +3408,55 @@ tfoot .num {
     max-width: max(0px, calc(100% - 200px));
   }
 
-  .accounts-head {
-    gap: 10px;
-    margin-bottom: 14px;
-  }
-
-  .accounts-title h1 {
-    font-size: 1.15rem;
-  }
-
-  /* "+" only on the add button, to keep the title readable. */
-  .accounts-head .btn span {
+  /* Accounts drawer head: [Bank Accounts ..... + ✕]; back to the plans is in the ⋮ menu. */
+  #accounts-back {
     display: none;
   }
 
-  .accounts-head .btn {
-    width: 38px;
-    height: 38px;
-    padding: 0;
+  .head-add {
+    margin-left: auto;
   }
 
-  .account-list {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  /* Selected account: compact fixed part, so the entries keep most of the screen. */
+  .account-fixed {
+    padding: 16px 16px 0;
+  }
+
+  .entries-scroll {
+    padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .account-detail-head {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .account-detail-head h1 {
+    font-size: 1.15rem;
+  }
+
+  .balance-grid {
     gap: 8px;
+    margin-bottom: 12px;
   }
 
   .balance-card {
-    padding: 12px;
+    gap: 2px;
+    padding: 9px 11px;
+    border-radius: 12px;
   }
 
   .balance-value,
   .balance-available .balance-value {
-    font-size: 1.05rem;
+    font-size: 1.02rem;
   }
 
   .balance-label {
-    font-size: 0.68rem;
+    font-size: 0.66rem;
   }
 
-  /* Add Entry: full width, comfortable touch target. */
-  .account-actions .btn {
-    flex: 1;
-    min-height: 42px;
+  #accounts > .empty-state {
+    margin: 16px;
   }
 
   /* Transactions fit the width: the time goes under the date, nothing scrolls sideways. */

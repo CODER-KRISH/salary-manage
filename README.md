@@ -220,10 +220,12 @@ There is no automated test suite yet. After starting the app, go through this ch
     new password.
 
 ### Bank accounts
-12. Click **Bank Accounts** in the header (on a phone: the three-dot menu → **Bank Accounts**).
-    With no accounts you see an empty state; click **Add Your First Account** and give it a name.
-13. Add a second account: both appear as cards; click one to select it (it is highlighted and its name is
-    shown above the balances).
+12. Click **Bank Accounts** in the header (on a phone: the three-dot menu → **Bank Accounts**, which opens the
+    accounts list). The left column now lists your bank accounts instead of your plans, like **My Plans**.
+    With no accounts you see an empty state; click **Add Your First Account** (or **+**) and give it a name.
+13. Add a second account: both appear in the list on the left; click one to show it on the right.
+    Its name, balances, **Add Entry** and the **Transactions** heading stay put; only the entries scroll.
+    The back arrow at the top of the list (phones: three-dot menu → **My Plans**) returns to your plans.
 14. Click **Add Entry**, pick a type tile and enter an amount:
     **+ Credit (CR)** ₹10,000 → Available ₹10,000, Credits ₹10,000.
     **− Debit (DR)** ₹2,000 → Available ₹8,000, Debits ₹2,000.

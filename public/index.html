@@ -143,12 +143,33 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
             <span>Delete (<span id="bulk-delete-count">00</span>)</span>
           </button>
-          <button type="button" class="icon-btn drawer-close" id="drawer-close" aria-label="Close My Plans" title="Close">✕</button>
+          <button type="button" class="icon-btn drawer-close" id="drawer-close" data-drawer-close aria-label="Close My Plans" title="Close">✕</button>
         </div>
         <ul id="plan-list" class="plan-list"></ul>
         <div id="empty-list" class="empty-list" hidden>
           <p>No plans yet. Create your first salary split, or start from an example.</p>
           <button type="button" class="btn btn-secondary btn-sm" id="import-btn">Import Example Plan</button>
+        </div>
+      </aside>
+
+      <!-- Bank accounts section: the accounts list takes the sidebar's place (phones: a drawer). -->
+      <aside class="sidebar accounts-sidebar" id="accounts-drawer" aria-label="Bank Accounts">
+        <div class="sidebar-head">
+          <button type="button" class="head-btn" id="accounts-back" title="Back to My Plans" aria-label="Back to My Plans">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+          </button>
+          <div class="sidebar-title">
+            <h2>Bank Accounts</h2>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm head-add" id="add-account-btn" title="Add Account" aria-label="Add Account">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button type="button" class="icon-btn drawer-close" data-drawer-close aria-label="Close Bank Accounts" title="Close">✕</button>
+        </div>
+        <ul id="account-list" class="plan-list account-list"></ul>
+        <div id="accounts-list-empty" class="empty-list" hidden>
+          <p>No bank accounts yet.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="list-add-account-btn">Add Account</button>
         </div>
       </aside>
 
@@ -311,71 +332,59 @@
           </div>
         </div>
 
-        <!-- Bank accounts: every credit, debit, hold and release is entered by hand -->
+        <!-- Bank accounts: the selected account (accounts list is in the left sidebar).
+             The header, balances and the Transactions heading stay put; only the entries scroll. -->
         <div id="accounts" class="card accounts" hidden>
-          <div class="accounts-head">
-            <button type="button" class="card-back" id="accounts-back" aria-label="Back" title="Back">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-            </button>
-            <div class="accounts-title">
-              <p class="eyebrow">Bank Accounts</p>
-              <h1>Your Accounts</h1>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" id="add-account-btn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-              <span>Add Account</span>
-            </button>
-          </div>
-
+          <!-- No accounts yet -->
           <div class="empty-state" id="accounts-empty" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>
             <p><strong>No bank accounts yet.</strong></p>
             <p class="muted">Add an account, then record its credits, debits and holds by hand.</p>
-            <button type="button" class="btn btn-secondary btn-sm" id="empty-add-account-btn">Add Your First Account</button>
+            <button type="button" class="btn btn-primary btn-sm" id="empty-add-account-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add Your First Account</span></button>
           </div>
 
-          <div class="account-list" id="account-list" aria-label="Your bank accounts"></div>
-
           <section class="account-detail" id="account-detail" aria-labelledby="account-name" hidden>
-            <div class="account-detail-head">
-              <p class="eyebrow">Selected Account</p>
-              <h2 id="account-name"></h2>
+            <div class="account-fixed">
+              <div class="account-detail-head">
+                <div class="account-title">
+                  <p class="eyebrow">Bank Account</p>
+                  <h1 id="account-name"></h1>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  <span>Add Entry</span>
+                </button>
+              </div>
+              <div class="balance-grid">
+                <div class="balance-card balance-available">
+                  <span class="balance-label">Available Balance</span>
+                  <strong class="balance-value" id="bal-available"></strong>
+                </div>
+                <div class="balance-card balance-hold">
+                  <span class="balance-label">On-Hold Amount</span>
+                  <strong class="balance-value" id="bal-hold"></strong>
+                </div>
+                <div class="balance-card balance-cr">
+                  <span class="balance-label">Credit Transactions (CR)</span>
+                  <strong class="balance-value" id="bal-cr"></strong>
+                </div>
+                <div class="balance-card balance-dr">
+                  <span class="balance-label">Debit Transactions (DR)</span>
+                  <strong class="balance-value" id="bal-dr"></strong>
+                </div>
+              </div>
+              <h2 class="entries-title">Transactions</h2>
             </div>
-            <div class="balance-grid">
-              <div class="balance-card balance-available">
-                <span class="balance-label">Available Balance</span>
-                <strong class="balance-value" id="bal-available"></strong>
-              </div>
-              <div class="balance-card balance-hold">
-                <span class="balance-label">On-Hold Amount</span>
-                <strong class="balance-value" id="bal-hold"></strong>
-              </div>
-              <div class="balance-card balance-cr">
-                <span class="balance-label">Credit Transactions (CR)</span>
-                <strong class="balance-value" id="bal-cr"></strong>
-              </div>
-              <div class="balance-card balance-dr">
-                <span class="balance-label">Debit Transactions (DR)</span>
-                <strong class="balance-value" id="bal-dr"></strong>
-              </div>
-            </div>
-            <div class="account-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                <span>Add Entry</span>
-              </button>
-            </div>
-
-            <h3 class="entries-title">Transactions</h3>
-            <div class="table-wrap">
+            <!-- The only part that scrolls; the column names stick to its top. -->
+            <div class="entries-scroll" id="entries-scroll">
               <table class="entries-table" id="entries-table">
                 <thead>
                   <tr><th>Date</th><th>Type</th><th class="num">Amount</th></tr>
                 </thead>
                 <tbody id="entries-body"></tbody>
               </table>
+              <p class="empty-note" id="entries-empty" hidden>No transactions yet. Click Add Entry to record a credit.</p>
             </div>
-            <p class="empty-note" id="entries-empty" hidden>No transactions yet. Add a credit to start this account's balance.</p>
           </section>
         </div>
 

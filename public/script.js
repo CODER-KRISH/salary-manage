@@ -535,6 +535,8 @@ function showPanel(name) {
   };
   Object.entries(panels).forEach(([key, panel]) => (panel.hidden = key !== name));
   replayEnter(panels[name]);
+  // The left column follows the section; Profile keeps whichever list was showing.
+  if (name !== "profile") setSection(name === "accounts" ? "accounts" : "plans");
   // Header link shows when the Bank Accounts section is open.
   const nav = $("nav-accounts");
   nav.classList.toggle("active", name === "accounts");
@@ -709,6 +711,8 @@ const AT_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>';
 const LOCK_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const LIST_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
 const BANK_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>';
 const UPLOAD_SVG =
@@ -807,7 +811,11 @@ async function editPlan(id) {
 // groups are kept apart on purpose.
 $("more-btn").addEventListener("click", () =>
   openPopMenu($("more-btn"), [
-    { label: "Bank Accounts", icon: BANK_SVG, action: openAccounts },
+    // Phones: shows the account list (drawer) straight away; pick one to see its details.
+    { label: "Bank Accounts", icon: BANK_SVG, action: () => openAccounts({ showList: true }) },
+    ...(document.body.classList.contains("section-accounts")
+      ? [{ label: "My Plans", icon: LIST_SVG, action: backToPlans }]
+      : []),
     { label: "Create Plan", icon: PLUS_SVG, action: () => openEditor(null) },
     // Says what it switches to: Light Mode while dark, Dark Mode while light.
     currentTheme() === "dark"
@@ -912,8 +920,23 @@ function openDrawer() {
   document.body.classList.add("drawer-open");
   $("drawer-backdrop").hidden = false;
   $("menu-btn").setAttribute("aria-expanded", "true");
-  const target = document.querySelector("#plan-list .plan-item.active") || document.querySelector("#plan-list .plan-item");
-  (target || $("drawer-close")).focus({ preventScroll: true });
+  const drawer = activeSidebar();
+  const target = drawer.querySelector(".plan-item.active") || drawer.querySelector(".plan-item");
+  (target || drawer.querySelector("[data-drawer-close]")).focus({ preventScroll: true });
+}
+
+// Two sections share the left column: My Plans, or (Bank Accounts section) the accounts list.
+function activeSidebar() {
+  return document.body.classList.contains("section-accounts") ? $("accounts-drawer") : $("plans-drawer");
+}
+
+function setSection(name) {
+  const accountsOn = name === "accounts";
+  document.body.classList.toggle("section-accounts", accountsOn);
+  const menu = $("menu-btn");
+  menu.setAttribute("aria-controls", accountsOn ? "accounts-drawer" : "plans-drawer");
+  menu.title = accountsOn ? "Bank Accounts" : "My Plans";
+  menu.setAttribute("aria-label", accountsOn ? "Open Bank Accounts" : "Open My Plans");
 }
 
 function closeDrawer() {
@@ -925,7 +948,7 @@ function closeDrawer() {
 }
 
 $("menu-btn").addEventListener("click", openDrawer);
-$("drawer-close").addEventListener("click", closeDrawer);
+document.querySelectorAll("[data-drawer-close]").forEach((button) => button.addEventListener("click", closeDrawer));
 $("drawer-backdrop").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && document.body.classList.contains("drawer-open") && !selecting && !popAnchor) closeDrawer();
@@ -1573,14 +1596,16 @@ const ENTRY_TYPES = {
   RELEASE: { label: "Release", short: "Release", sign: "", className: "release" },
 };
 
-async function openAccounts(accountId) {
+async function openAccounts({ accountId, showList = false } = {}) {
   closeDrawer();
   showPanel("accounts");
-  await loadAccounts(typeof accountId === "number" ? accountId : currentAccount && currentAccount.id);
-  // Tablets: the panels sit under My Plans, so bring the section into view once it is filled.
-  if (window.matchMedia("(min-width: 601px) and (max-width: 860px)").matches) {
-    $("accounts").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
-  }
+  await loadAccounts(accountId || (currentAccount && currentAccount.id));
+  if (showList && phoneQuery.matches) openDrawer();
+}
+
+function backToPlans() {
+  closeDrawer();
+  showPanel(currentPlan ? "plan" : "welcome");
 }
 
 async function loadAccounts(selectId) {
@@ -1591,46 +1616,60 @@ async function loadAccounts(selectId) {
     accounts = [];
   }
   const keep = accounts.find((a) => a.id === selectId) || accounts[0];
-  if (keep) await selectAccount(keep.id);
+  if (keep) await selectAccount(keep.id, { quiet: true });
   else currentAccount = null;
   renderAccounts();
 }
 
-async function selectAccount(id) {
+async function selectAccount(id, { quiet = false } = {}) {
+  const changed = !currentAccount || currentAccount.id !== id;
   try {
     currentAccount = await api(`/api/accounts/${id}`);
   } catch (err) {
     toast(err.message);
     return;
   }
+  if (quiet) return;
+  closeDrawer();
   renderAccounts();
+  if (changed) replayEnter($("account-detail"));
+  // Tablets: the list sits above the card, so bring the chosen account into view.
+  if (window.matchMedia("(min-width: 601px) and (max-width: 860px)").matches) {
+    $("accounts").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
 }
 
-function renderAccounts() {
+// Left column: one card per account, like the plan cards.
+function renderAccountList() {
   const list = $("account-list");
   list.replaceChildren();
-  $("accounts-empty").hidden = accounts.length > 0;
-  list.hidden = !accounts.length;
-  accounts.forEach((account, index) => {
+  $("accounts-list-empty").hidden = accounts.length > 0;
+  accounts.forEach((account) => {
     const selected = Boolean(currentAccount && currentAccount.id === account.id);
     const button = el(
       "button",
       {
         type: "button",
-        className: "account-chip" + (selected ? " active" : ""),
+        className: "plan-item account-item" + (selected ? " active" : ""),
         "--bank": bankColor(account.name),
-        "--i": index,
         title: account.name,
         onclick: () => selectAccount(account.id),
       },
-      el("span", { className: "account-chip-name", textContent: account.name }),
-      el("span", { className: "account-chip-balance", textContent: formatINR(account.available) }),
-      el("span", { className: "account-chip-label", textContent: account.on_hold ? `${formatINR(account.on_hold)} on hold` : "Available" })
+      el("span", { className: "account-item-name", textContent: account.name }),
+      el("span", { className: "plan-salary", textContent: formatINR(account.available) }),
+      el("span", {
+        className: "plan-meta",
+        textContent: account.on_hold ? `${formatINR(account.on_hold)} on hold` : "Available balance",
+      })
     );
-    button.setAttribute("aria-pressed", String(selected));
-    list.append(button);
+    if (selected) button.setAttribute("aria-current", "true");
+    list.append(el("li", { className: "plan-row" }, button));
   });
+}
 
+function renderAccounts() {
+  renderAccountList();
+  $("accounts-empty").hidden = accounts.length > 0;
   const detail = $("account-detail");
   detail.hidden = !currentAccount;
   if (!currentAccount) return;
@@ -1679,8 +1718,9 @@ function openAccountDialog() {
 
 $("add-account-btn").addEventListener("click", openAccountDialog);
 $("empty-add-account-btn").addEventListener("click", openAccountDialog);
+$("list-add-account-btn").addEventListener("click", openAccountDialog);
 $("nav-accounts").addEventListener("click", () => openAccounts());
-$("accounts-back").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));
+$("accounts-back").addEventListener("click", backToPlans);
 
 $("account-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1691,6 +1731,7 @@ $("account-form").addEventListener("submit", async (event) => {
       api("/api/accounts", { method: "POST", body: JSON.stringify({ name: form.name.value.trim() }) })
     );
     accountDialog.close();
+    closeDrawer();
     toast(`Account “${account.name}” added.`);
     await loadAccounts(account.id);
   } catch (err) {
@@ -1759,6 +1800,7 @@ $("entry-form").addEventListener("submit", async (event) => {
     );
     entryDialog.close();
     currentAccount = account;
+    $("entries-scroll").scrollTop = 0; // the new entry is at the top
     const index = accounts.findIndex((a) => a.id === account.id);
     if (index !== -1) accounts[index] = { ...accounts[index], ...account };
     renderAccounts();
