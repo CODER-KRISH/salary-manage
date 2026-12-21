@@ -2028,12 +2028,16 @@ const detailDialog = $("detail-dialog");
 let detailEntry = null;
 let deleteArmed = false;
 
-// Two Delete buttons: the bottom one (laptop) and one in the header (phone). Keep them in step;
-// returns the one on screen, to focus.
+// Two Delete buttons: the bottom one (laptop) and a trash icon in the header (phone). Keep them
+// in step; returns the one on screen, to focus.
 function setDeleteButtons(armed) {
-  const buttons = [$("detail-delete"), $("detail-delete-head")];
+  const label = armed ? "Yes, Delete" : "Delete Entry";
+  const head = $("detail-delete-head");
+  $("detail-delete").textContent = label;
+  head.setAttribute("aria-label", label);
+  head.title = label;
+  const buttons = [$("detail-delete"), head];
   buttons.forEach((btn) => {
-    btn.textContent = armed ? "Yes, Delete" : "Delete Entry";
     btn.classList.toggle("btn-danger", armed);
     btn.classList.toggle("btn-danger-ghost", !armed);
   });

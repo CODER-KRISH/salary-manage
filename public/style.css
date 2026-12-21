@@ -3815,10 +3815,22 @@ body:not(.section-accounts) #accounts-drawer {
   }
 
   /* Phone: Delete Entry moves to the header, left of ✕; the bottom Close / Delete row goes. */
+  /* Icon only: a trash can, solid red once armed ("Yes, Delete"). */
   .detail-delete-head {
     display: inline-flex;
-    padding: 6px 12px;
-    font-size: 0.85rem;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  .detail-delete-head svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* While deleting, the spinner takes the icon's place. */
+  .detail-delete-head.busy svg {
+    display: none;
   }
 
   .detail-actions {
