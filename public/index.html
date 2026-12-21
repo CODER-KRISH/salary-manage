@@ -744,7 +744,11 @@
     <form id="detail-form" class="stack" autocomplete="off">
       <div class="modal-head">
         <h2 id="detail-title" tabindex="-1">Entry Details</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+        <!-- Phone: Delete Entry sits here, left of ✕, and the bottom Close / Delete row is hidden. -->
+        <div class="detail-head-actions">
+          <button type="submit" class="btn btn-danger-ghost detail-delete-head" id="detail-delete-head">Delete Entry</button>
+          <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+        </div>
       </div>
       <!-- Laptop: badge + amount in one card. Phone: a Type tile, then a full-width Amount tile. -->
       <div class="detail-hero">
@@ -761,7 +765,7 @@
       <dl class="profile-details entry-details" id="detail-list"></dl>
       <div class="notice detail-warning" id="detail-warning" hidden></div>
       <p class="form-error" hidden></p>
-      <div class="actions">
+      <div class="actions detail-actions">
         <button type="button" class="btn btn-ghost" data-close>Close</button>
         <button type="submit" class="btn btn-danger-ghost" id="detail-delete">Delete Entry</button>
       </div>

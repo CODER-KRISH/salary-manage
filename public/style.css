@@ -1147,6 +1147,17 @@ input[readonly] {
   font-size: 1.15rem;
 }
 
+/* Entry details header: [Delete Entry] [✕]. The Delete button here is for phones only. */
+.detail-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-delete-head {
+  display: none;
+}
+
 .fields {
   margin: 0;
   padding: 0;
@@ -3801,5 +3812,16 @@ body:not(.section-accounts) #accounts-drawer {
     margin-top: 4px;
     font-size: 1.35rem;
     overflow-wrap: anywhere;
+  }
+
+  /* Phone: Delete Entry moves to the header, left of ✕; the bottom Close / Delete row goes. */
+  .detail-delete-head {
+    display: inline-flex;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+  }
+
+  .detail-actions {
+    display: none;
   }
 }

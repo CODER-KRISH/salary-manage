@@ -250,14 +250,19 @@ document.querySelectorAll(".password-field").forEach((field) => {
 
 // Disable the submit button and show a spinner while the request runs.
 async function withBusy(form, task) {
-  const submit = form.querySelector('[type="submit"]');
-  submit.disabled = true;
-  submit.classList.add("busy");
+  // Every submit button (Entry details has one for laptops and one for phones).
+  const submits = [...form.querySelectorAll('[type="submit"]')];
+  submits.forEach((submit) => {
+    submit.disabled = true;
+    submit.classList.add("busy");
+  });
   try {
     return await task();
   } finally {
-    submit.disabled = false;
-    submit.classList.remove("busy");
+    submits.forEach((submit) => {
+      submit.disabled = false;
+      submit.classList.remove("busy");
+    });
   }
 }
 
@@ -2023,6 +2028,18 @@ const detailDialog = $("detail-dialog");
 let detailEntry = null;
 let deleteArmed = false;
 
+// Two Delete buttons: the bottom one (laptop) and one in the header (phone). Keep them in step;
+// returns the one on screen, to focus.
+function setDeleteButtons(armed) {
+  const buttons = [$("detail-delete"), $("detail-delete-head")];
+  buttons.forEach((btn) => {
+    btn.textContent = armed ? "Yes, Delete" : "Delete Entry";
+    btn.classList.toggle("btn-danger", armed);
+    btn.classList.toggle("btn-danger-ghost", !armed);
+  });
+  return buttons.find((btn) => btn.offsetParent !== null) || buttons[0];
+}
+
 function openEntryDetail(entry, balance) {
   detailEntry = entry;
   deleteArmed = false;
@@ -2031,9 +2048,7 @@ function openEntryDetail(entry, balance) {
   const when = new Date(entry.created_at);
   setError(form, "");
   $("detail-warning").hidden = true;
-  const del = $("detail-delete");
-  del.textContent = "Delete Entry";
-  del.className = "btn btn-danger-ghost";
+  setDeleteButtons(false);
 
   $("detail-badge").className = "entry-badge " + type.className;
   $("detail-badge").textContent = type.label + (type.short !== type.label ? ` (${type.short})` : "");
@@ -2073,10 +2088,7 @@ $("detail-form").addEventListener("submit", async (event) => {
       ? `This deletes the transfer from both accounts: this entry and the matching “${entry.kind === "TR_OUT" ? "Transfer in" : "Transfer out"}” entry in ${entry.counterpart || "the other account"}. Both balances are recalculated. This can't be undone.`
       : "This deletes the entry and recalculates the balances. This can't be undone.";
     warning.hidden = false;
-    const del = $("detail-delete");
-    del.textContent = "Yes, Delete";
-    del.className = "btn btn-danger";
-    del.focus();
+    setDeleteButtons(true).focus();
     return;
   }
   setError(form, "");
@@ -2089,9 +2101,7 @@ $("detail-form").addEventListener("submit", async (event) => {
     // Refused (e.g. a balance would go below ₹0): show why, and go back to the first step.
     deleteArmed = false;
     $("detail-warning").hidden = true;
-    const del = $("detail-delete");
-    del.textContent = "Delete Entry";
-    del.className = "btn btn-danger-ghost";
+    setDeleteButtons(false);
     setError(form, err.message);
   }
 });
