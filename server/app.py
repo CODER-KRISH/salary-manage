@@ -793,7 +793,8 @@ def import_samples():
 # ---------- Bank accounts (always scoped to the logged-in user) ----------
 # Every credit, debit, hold and release is entered by hand; nothing is generated from plans.
 # Balances are computed from the entries, so they always match the recorded history:
-#   on hold = HOLD - RELEASE,  available = CR + TR_IN - DR - TR_OUT - on hold.
+#   on hold = HOLD - RELEASE,  credits = CR + TR_IN,  debits = DR + TR_OUT,
+#   available = credits - debits - on hold.
 # A transfer between two of the user's accounts is a TR_OUT / TR_IN pair.
 
 MAX_ACCOUNT_NAME = 60
@@ -840,11 +841,14 @@ def rupees(amount):
 def balances(db, account_id):
     row = db.execute(BALANCES_SQL, (account_id,)).fetchone()
     on_hold = row["held"] - row["released"]
+    # Total credits / debits count every rupee in and out, transfers included.
+    credits = row["credits"] + row["transfers_in"]
+    debits = row["debits"] + row["transfers_out"]
     return {
-        "available": row["credits"] + row["transfers_in"] - row["debits"] - row["transfers_out"] - on_hold,
+        "available": credits - debits - on_hold,
         "on_hold": on_hold,
-        "credits": row["credits"],
-        "debits": row["debits"],
+        "credits": credits,
+        "debits": debits,
         "transfers_in": row["transfers_in"],
         "transfers_out": row["transfers_out"],
     }
