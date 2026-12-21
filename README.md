@@ -19,6 +19,7 @@ Each user logs in with a username and password and only sees their own plans, wh
 - Bank accounts: several accounts per user, each with its Available Balance, On-Hold Amount, total Credits (CR)
   and total Debits (DR). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
   A debit or hold can't make the available balance negative, and a release can't exceed the amount on hold.
+  With two or more accounts, **Add Entry** also offers **Transfer** between your own accounts
   Desktop: **My Plans** / **Bank Accounts** links in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
 - Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
 - Compact phone layout: plans shown as salary chips, plan date next to the plan name
@@ -238,6 +239,10 @@ There is no automated test suite yet. After starting the app, go through this ch
 15. Try a debit or hold above the available balance, a release above the amount on hold, or an amount of 0:
     each is refused with a message and nothing changes.
 16. Switch to the other account: its balances are untouched. Log in as another user: they don't see these accounts.
+17. **Transfer:** with only one account the **Transfer** tile is not shown. Add a second account, open
+    **Add Entry** → **Transfer**, choose the **To Account** and an amount: the available balance moves from one
+    account to the other. The history shows "Transfer out / To …" on one and "Transfer in / From …" on the other.
+    A transfer above the available balance is refused. (Transfers are not counted in the CR / DR totals.)
 
 ### Optional: test the API directly
 With the app running, in PowerShell:
@@ -301,6 +306,7 @@ password protection. Afterwards, put the new password in `DATABASE_URL` in `serv
 | POST | `/api/plans/samples` | Import the example plan (₹14,800, dated 01-01-2026) unless it already exists |
 | GET / POST | `/api/accounts` | List the user's bank accounts with balances / add one: `{"name": "HDFC Salary"}` (starts at ₹0) |
 | GET | `/api/accounts/<id>` | One account: balances (`available`, `on_hold`, `credits`, `debits`) and its entries, newest first |
+| POST | `/api/accounts/<id>/transfer` | Move money to another of the user's accounts: `{"to_account_id": 2, "amount": 5000}`; refused above the available balance. Stored as a `TR_OUT` / `TR_IN` entry pair |
 | POST | `/api/accounts/<id>/entries` | Manual entry `{"kind": "CR" \| "DR" \| "HOLD" \| "RELEASE", "amount": 5000}`; refused if it would make the available balance negative or release more than is on hold |
 
 ## Deploy to Render

@@ -792,7 +792,8 @@ def import_samples():
 # ---------- Bank accounts (always scoped to the logged-in user) ----------
 # Every credit, debit, hold and release is entered by hand; nothing is generated from plans.
 # Balances are computed from the entries, so they always match the recorded history:
-#   on hold = HOLD - RELEASE,  available = CR - DR - on hold.
+#   on hold = HOLD - RELEASE,  available = CR + TR_IN - DR - TR_OUT - on hold.
+# A transfer between two of the user's accounts is a TR_OUT / TR_IN pair.
 
 MAX_ACCOUNT_NAME = 60
 MAX_ACCOUNTS = 50
@@ -803,18 +804,32 @@ BALANCES_SQL = """
     SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'CR'), 0)::bigint      AS credits,
            COALESCE(SUM(amount) FILTER (WHERE kind = 'DR'), 0)::bigint      AS debits,
            COALESCE(SUM(amount) FILTER (WHERE kind = 'HOLD'), 0)::bigint    AS held,
-           COALESCE(SUM(amount) FILTER (WHERE kind = 'RELEASE'), 0)::bigint AS released
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'RELEASE'), 0)::bigint AS released,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_IN'), 0)::bigint   AS transfers_in,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_OUT'), 0)::bigint  AS transfers_out
       FROM bank_entries WHERE account_id = %s"""
+
+
+def clean_amount(value):
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ApiError("Amount must be a whole number.")
+    if value <= 0:
+        raise ApiError("Amount must be greater than 0.")
+    if value > MAX_ENTRY_AMOUNT:
+        raise ApiError("Amount is too large.")
+    return value
 
 
 def balances(db, account_id):
     row = db.execute(BALANCES_SQL, (account_id,)).fetchone()
     on_hold = row["held"] - row["released"]
     return {
-        "available": row["credits"] - row["debits"] - on_hold,
+        "available": row["credits"] + row["transfers_in"] - row["debits"] - row["transfers_out"] - on_hold,
         "on_hold": on_hold,
         "credits": row["credits"],
         "debits": row["debits"],
+        "transfers_in": row["transfers_in"],
+        "transfers_out": row["transfers_out"],
     }
 
 
@@ -882,7 +897,9 @@ def get_account(account_id):
     db = get_db()
     account = account_json(db, owned_account(db, account_id))
     entries = db.execute(
-        "SELECT id, kind, amount, created_at FROM bank_entries WHERE account_id = %s ORDER BY created_at DESC, id DESC",
+        """SELECT e.id, e.kind, e.amount, e.created_at, c.name AS counterpart
+             FROM bank_entries e LEFT JOIN bank_accounts c ON c.id = e.counterpart_id
+            WHERE e.account_id = %s ORDER BY e.created_at DESC, e.id DESC""",
         (account_id,),
     ).fetchall()
     for entry in entries:
@@ -899,13 +916,7 @@ def add_entry(account_id):
     kind = str(data.get("kind", "")).strip().upper()
     if kind not in ENTRY_KINDS:
         raise ApiError("Choose Credit, Debit, Hold or Release.")
-    amount = data.get("amount")
-    if isinstance(amount, bool) or not isinstance(amount, int):
-        raise ApiError("Amount must be a whole number.")
-    if amount <= 0:
-        raise ApiError("Amount must be greater than 0.")
-    if amount > MAX_ENTRY_AMOUNT:
-        raise ApiError("Amount is too large.")
+    amount = clean_amount(data.get("amount"))
 
     db = get_db()
     with db.transaction():
@@ -920,6 +931,34 @@ def add_entry(account_id):
             raise ApiError(f"Release is more than the amount on hold (₹{current['on_hold']:,}).")
         db.execute("INSERT INTO bank_entries (account_id, kind, amount) VALUES (%s, %s, %s)",
                    (account_id, kind, amount))
+    return get_account(account_id), 201
+
+
+@app.post("/api/accounts/<int:account_id>/transfer")
+@login_required
+def transfer(account_id):
+    """Move money from this account's available balance to another of the user's accounts."""
+    data = json_body()
+    to_id = data.get("to_account_id")
+    if isinstance(to_id, bool) or not isinstance(to_id, int):
+        raise ApiError("Choose the account to transfer to.")
+    if to_id == account_id:
+        raise ApiError("Choose a different account to transfer to.")
+    amount = clean_amount(data.get("amount"))
+
+    db = get_db()
+    with db.transaction():
+        # Lock both accounts, always in id order, so two opposite transfers can't deadlock.
+        for acc_id in sorted((account_id, to_id)):
+            owned_account(db, acc_id, lock=True)
+        available = balances(db, account_id)["available"]
+        if amount > available:
+            raise ApiError(f"Transfer is more than the available balance (₹{available:,}).")
+        with db.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO bank_entries (account_id, kind, amount, counterpart_id) VALUES (%s, %s, %s, %s)",
+                [(account_id, "TR_OUT", amount, to_id), (to_id, "TR_IN", amount, account_id)],
+            )
     return get_account(account_id), 201
 
 

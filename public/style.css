@@ -3415,6 +3415,26 @@ body:not(.section-accounts) #accounts-drawer {
 .kind-tile.dr { --c: var(--danger); }
 .kind-tile.hold { --c: var(--savings); }
 .kind-tile.release { --c: var(--accent); }
+.kind-tile.transfer { --c: var(--buffer); grid-column: 1 / -1; }
+
+#entry-dialog-title:focus {
+  outline: none;
+}
+
+/* Transfers: purple badge and amount, with the other account under the badge. */
+.entry-badge.transfer,
+.entry-amount.transfer { --c: var(--buffer); }
+
+.entry-counterpart {
+  display: block;
+  margin-top: 3px;
+  max-width: 220px;
+  overflow: hidden;
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 .kind-tile input {
   position: absolute;
@@ -3606,5 +3626,9 @@ body:not(.section-accounts) #accounts-drawer {
   .entry-time {
     display: block;
     margin-left: 0;
+  }
+
+  .entry-counterpart {
+    max-width: 34vw;
   }
 }

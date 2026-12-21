@@ -1617,6 +1617,8 @@ const ENTRY_TYPES = {
   DR: { label: "Debit", short: "DR", sign: "−", className: "dr" },
   HOLD: { label: "Hold", short: "Hold", sign: "", className: "hold" },
   RELEASE: { label: "Release", short: "Release", sign: "", className: "release" },
+  TR_OUT: { label: "Transfer out", short: "Transfer out", sign: "−", className: "transfer", prefix: "To" },
+  TR_IN: { label: "Transfer in", short: "Transfer in", sign: "+", className: "transfer", prefix: "From" },
 };
 
 async function openAccounts({ accountId } = {}) {
@@ -1725,7 +1727,15 @@ function renderAccounts() {
           }),
           el("span", { className: "entry-time", textContent: when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) })
         ),
-        el("td", {}, el("span", { className: "entry-badge " + type.className, textContent: type.label + (type.short !== type.label ? ` (${type.short})` : "") })),
+        el(
+          "td",
+          {},
+          el("span", { className: "entry-badge " + type.className, textContent: type.label + (type.short !== type.label ? ` (${type.short})` : "") }),
+          // Transfers: which of the user's other accounts the money went to / came from.
+          type.prefix
+            ? el("span", { className: "entry-counterpart", textContent: `${type.prefix} ${entry.counterpart || "a deleted account"}` })
+            : ""
+        ),
         el("td", { className: "num entry-amount " + type.className, textContent: type.sign + formatINR(entry.amount) })
       )
     );
@@ -1820,6 +1830,7 @@ function entryHint(kind) {
   if (kind === "CR") return `Adds to the available balance (now ${formatINR(currentAccount.available)}).`;
   if (kind === "DR") return `At most the available balance: ${formatINR(currentAccount.available)}.`;
   if (kind === "HOLD") return `Moves money out of the available balance. At most ${formatINR(currentAccount.available)}.`;
+  if (kind === "TRANSFER") return `Moves money from ${currentAccount.name} to the account above. At most ${formatINR(currentAccount.available)}.`;
   return `Moves money back to the available balance. At most ${formatINR(currentAccount.on_hold)} (on hold).`;
 }
 
@@ -1831,14 +1842,25 @@ function openEntryDialog() {
     const release = form.querySelector("[name=kind][value=RELEASE]");
     release.disabled = currentAccount.on_hold <= 0;
     release.closest(".kind-tile").title = release.disabled ? "Nothing is on hold" : "";
+    // Transfer: only with more than one account; the list holds the user's other accounts.
+    const others = accounts.filter((a) => a.id !== currentAccount.id);
+    $("transfer-tile").hidden = others.length === 0;
+    $("transfer-to").replaceChildren(
+      ...others.map((a) => el("option", { value: a.id, textContent: `${a.name} (${formatINR(a.available)})` }))
+    );
+    $("transfer-to-field").hidden = true;
     $("entry-hint").textContent = entryHint(null);
   });
+  // Start on the title, not the first tile: a focus ring there looked like Credit was chosen.
+  $("entry-dialog-title").focus();
 }
 
 $("add-entry-btn").addEventListener("click", openEntryDialog);
 
 $("entry-form").addEventListener("change", (event) => {
-  if (event.target.name === "kind") $("entry-hint").textContent = entryHint(event.target.value);
+  if (event.target.name !== "kind") return;
+  $("entry-hint").textContent = entryHint(event.target.value);
+  $("transfer-to-field").hidden = event.target.value !== "TRANSFER";
 });
 
 $("entry-form").addEventListener("submit", async (event) => {
@@ -1847,7 +1869,7 @@ $("entry-form").addEventListener("submit", async (event) => {
   setError(form, "");
   const picked = form.querySelector("[name=kind]:checked");
   if (!picked) {
-    setError(form, "Choose Credit, Debit, Place Hold or Release Hold.");
+    setError(form, "Choose the type of entry.");
     form.querySelector("[name=kind]").focus();
     return;
   }
@@ -1859,7 +1881,9 @@ $("entry-form").addEventListener("submit", async (event) => {
     return;
   }
   // Same checks as the server, so the message shows without a round trip.
-  const limit = kind === "DR" || kind === "HOLD" ? currentAccount.available : kind === "RELEASE" ? currentAccount.on_hold : Infinity;
+  const limit = ["DR", "HOLD", "TRANSFER"].includes(kind)
+    ? currentAccount.available
+    : kind === "RELEASE" ? currentAccount.on_hold : Infinity;
   if (amount > limit) {
     setError(form, kind === "RELEASE"
       ? `Only ${formatINR(limit)} is on hold.`
@@ -1867,6 +1891,7 @@ $("entry-form").addEventListener("submit", async (event) => {
     form.amount.focus();
     return;
   }
+  if (kind === "TRANSFER") return submitTransfer(form, amount);
   try {
     const account = await withBusy(form, () =>
       api(`/api/accounts/${currentAccount.id}/entries`, { method: "POST", body: JSON.stringify({ kind, amount }) })
@@ -1883,6 +1908,29 @@ $("entry-form").addEventListener("submit", async (event) => {
     setError(form, err.message);
   }
 });
+
+// Transfer between two of the user's accounts: both balances change, so reload the list too.
+async function submitTransfer(form, amount) {
+  const to = accounts.find((a) => a.id === Number(form.to_account.value));
+  if (!to) {
+    setError(form, "Choose the account to transfer to.");
+    return;
+  }
+  try {
+    await withBusy(form, () =>
+      api(`/api/accounts/${currentAccount.id}/transfer`, {
+        method: "POST",
+        body: JSON.stringify({ to_account_id: to.id, amount }),
+      })
+    );
+    entryDialog.close();
+    $("entries-scroll").scrollTop = 0;
+    await loadAccounts(currentAccount.id);
+    toast(`Transferred ${formatINR(amount)} to ${to.name}.`);
+  } catch (err) {
+    setError(form, err.message);
+  }
+}
 
 // ---------- Plan editor ----------
 

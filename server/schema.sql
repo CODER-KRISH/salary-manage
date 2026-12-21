@@ -107,3 +107,11 @@ CREATE TABLE IF NOT EXISTS bank_entries (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS bank_entries_account_id_idx ON bank_entries (account_id, created_at);
+
+-- Transfers between two of the user's own accounts: a pair of entries, TR_OUT on the account the
+-- money leaves and TR_IN on the one it arrives in. counterpart_id is the other account.
+--   available = CR + TR_IN - DR - TR_OUT - on hold   (CR / DR totals stay the manual entries only)
+ALTER TABLE bank_entries ADD COLUMN IF NOT EXISTS counterpart_id INTEGER REFERENCES bank_accounts (id) ON DELETE SET NULL;
+ALTER TABLE bank_entries DROP CONSTRAINT IF EXISTS bank_entries_kind_check;
+ALTER TABLE bank_entries ADD CONSTRAINT bank_entries_kind_check
+  CHECK (kind IN ('CR', 'DR', 'HOLD', 'RELEASE', 'TR_OUT', 'TR_IN'));

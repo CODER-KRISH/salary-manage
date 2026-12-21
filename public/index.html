@@ -704,7 +704,7 @@
   <dialog id="entry-dialog" class="modal" aria-labelledby="entry-dialog-title">
     <form id="entry-form" class="stack" autocomplete="off">
       <div class="modal-head">
-        <h2 id="entry-dialog-title">Add Entry</h2>
+        <h2 id="entry-dialog-title" tabindex="-1">Add Entry</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
       <fieldset class="fields stack">
@@ -718,7 +718,13 @@
             <strong>Place Hold</strong><span>Set money aside</span></label>
           <label class="kind-tile release"><input type="radio" name="kind" value="RELEASE">
             <strong>Release Hold</strong><span>Make it available again</span></label>
+          <!-- Only when the user has more than one account -->
+          <label class="kind-tile transfer" id="transfer-tile" hidden><input type="radio" name="kind" value="TRANSFER">
+            <strong>⇄ Transfer</strong><span>Move money to another of your accounts</span></label>
         </div>
+        <label id="transfer-to-field" hidden>To Account
+          <select name="to_account" id="transfer-to"></select>
+        </label>
         <label>Amount (₹)
           <input name="amount" inputmode="numeric" placeholder="e.g. 5,000" required>
           <span class="hint" id="entry-hint"></span>
