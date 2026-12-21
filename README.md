@@ -20,7 +20,7 @@ Each user logs in with a username and password and only sees their own plans, wh
   and total Debits (DR). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
   A debit or hold can't make the available balance negative, and a release can't exceed the amount on hold.
   With two or more accounts, **Add Entry** also offers **Transfer** between your own accounts
-  Desktop: **My Plans** / **Bank Accounts** links in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
+  Desktop: **Plans** / **Accounts** links in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
 - Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
 - Compact phone layout: plans shown as salary chips, plan date next to the plan name
 
@@ -224,12 +224,12 @@ There is no automated test suite yet. After starting the app, go through this ch
     new password.
 
 ### Bank accounts
-12. Click **Bank Accounts** in the header (on a phone: ☰ → the **Accounts** tab at the top of the drawer;
+12. Click **Accounts** in the header (on a phone: ☰ → the **Accounts** tab at the top of the drawer;
     **Plans** switches back). The left column now lists your bank accounts instead of your plans, like **My Plans**.
     With no accounts you see an empty state; click **Add Your First Account** (or **+**) and give it a name.
 13. Add a second account: both appear in the list on the left; click one to show it on the right.
     Its name, balances, **Add Entry** and the **Transactions** heading stay put; only the entries scroll.
-    The search button at the top of the list filters accounts by name or balance. **My Plans** in the header
+    The search button at the top of the list filters accounts by name or balance. **Plans** in the header
     (phones: the **Plans** tab) returns to your plans. On phones **Add Entry** is just a **+** button.
 14. Click **Add Entry**, pick a type tile and enter an amount:
     **+ Credit (CR)** ₹10,000 → Available ₹10,000, Total Credits ₹10,000.
