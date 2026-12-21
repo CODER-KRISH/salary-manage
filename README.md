@@ -13,6 +13,11 @@ Each user logs in with a username and password and only sees their own plans, wh
 - Delete several plans at once: tick the checkbox next to **My plans** to select all, untick the ones to keep, click **Delete**
 - Import an example plan (₹14,800, dated 01-01-2026) to get started
 - Profile page: change name, username, password and recovery code
+- Profile menu under the avatar (top right): Profile, Edit Name, Change Username, Change Password, Log Out
+- Bank accounts: several accounts per user, each with its Available Balance, On-Hold Amount, total Credits (CR)
+  and total Debits (DR). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
+  A debit or hold can't make the available balance negative, and a release can't exceed the amount on hold.
+  Desktop: **Bank Accounts** link in the header. Phones: the three-dot menu
 - Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
 - Compact phone layout: plans shown as salary chips, plan date next to the plan name
 
@@ -24,9 +29,9 @@ public/              Frontend (HTML/CSS/JS), served by the Flask app
   script.js
   style.css
 server/
-  app.py             Flask API: auth + plans (CRUD), also serves public/
+  app.py             Flask API: auth, plans (CRUD), bank accounts; also serves public/
   db.py              PostgreSQL connection helpers
-  schema.sql         Tables: users, plans, plan_items, recovery_attempts (created automatically on start)
+  schema.sql         Tables: users, plans, plan_items, recovery_attempts, bank_accounts, bank_entries (created automatically on start)
   requirements.txt   Python dependencies
   .env.example       Template for server/.env (your local settings)
 render.yaml          Render deployment blueprint
@@ -208,10 +213,23 @@ There is no automated test suite yet. After starting the app, go through this ch
     - Untick the header checkbox (or press **Esc**) instead: everything returns to normal.
 
 ### Profile
-10. Click your name (top right) to open the profile: change your first/last name, show the recovery code
-    (asks for your password), change username and change password.
+10. Click your avatar (top right) to open the profile menu: **Profile**, **Edit Name**, **Change Username**,
+    **Change Password** and **Log Out**. Each option opens its form with Save and Cancel.
+    In **Profile** you can also show the recovery code (asks for your password).
 11. **Forgot password:** log out, click **Forgot username or password?**, and use your recovery code to set a
     new password.
+
+### Bank accounts
+12. Click **Bank Accounts** in the header (on a phone: the three-dot menu → **Bank Accounts**).
+    With no accounts you see an empty state; click **Add Your First Account** and give it a name.
+13. Add a second account: both appear as cards; click one to select it (it is highlighted and its name is
+    shown above the balances).
+14. **+ Credit (CR)** ₹10,000 → Available ₹10,000, Credits ₹10,000.
+    **− Debit (DR)** ₹2,000 → Available ₹8,000, Debits ₹2,000.
+    **Place Hold** ₹3,000 → Available ₹5,000, On hold ₹3,000. **Release Hold** ₹1,000 → Available ₹6,000, On hold ₹2,000.
+15. Try a debit or hold above the available balance, a release above the amount on hold, or an amount of 0:
+    each is refused with a message and nothing changes.
+16. Switch to the other account: its balances are untouched. Log in as another user: they don't see these accounts.
 
 ### Optional: test the API directly
 With the app running, in PowerShell:
@@ -273,6 +291,9 @@ password protection. Afterwards, put the new password in `DATABASE_URL` in `serv
 | GET / PUT / DELETE | `/api/plans/<id>` | Read / update / delete one plan |
 | POST | `/api/plans/delete` | Delete several plans at once: `{"ids": [1, 2, 3]}`; returns the ids that were deleted |
 | POST | `/api/plans/samples` | Import the example plan (₹14,800, dated 01-01-2026) unless it already exists |
+| GET / POST | `/api/accounts` | List the user's bank accounts with balances / add one: `{"name": "HDFC Salary"}` (starts at ₹0) |
+| GET | `/api/accounts/<id>` | One account: balances (`available`, `on_hold`, `credits`, `debits`) and its entries, newest first |
+| POST | `/api/accounts/<id>/entries` | Manual entry `{"kind": "CR" \| "DR" \| "HOLD" \| "RELEASE", "amount": 5000}`; refused if it would make the available balance negative or release more than is on hold |
 
 ## Deploy to Render
 

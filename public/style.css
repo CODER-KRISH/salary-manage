@@ -2661,7 +2661,7 @@ tfoot .num {
   }
 
   /* Profile: Edit name / Change username / Change password are
-     in the top-bar three-dot menu, so those buttons go. The recovery code is
+     in the avatar's profile menu, so those buttons go. The recovery code is
      shown with the eye button on its tile. */
   .profile-actions {
     display: none;
@@ -2938,5 +2938,475 @@ tfoot .num {
 
   .breakdown-table tfoot td {
     padding: 12px 4px 0;
+  }
+}
+
+/* ==========================================================================
+   Bank accounts + header navigation
+   Only theme variables are used, so everything works in Light and Dark Mode.
+   ========================================================================== */
+
+/* Header: [₹ Salary Manager] [Bank Accounts] ...... @username ...... [avatar] */
+.topnav {
+  display: flex;
+  align-items: center;
+  margin-left: 14px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: color 0.2s var(--ease), background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.nav-link svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.nav-link:hover {
+  color: var(--text);
+  background: var(--field);
+  border-color: var(--border);
+}
+
+.nav-link.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+.nav-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Keep the centred @username clear of the brand + nav on the left and the avatar on the right. */
+.topbar-handle {
+  max-width: max(0px, calc(100% - 760px));
+}
+
+/* Laptops / tablets with less room: the nav link shows only its icon (name stays in its tooltip). */
+@media (max-width: 1023px) and (min-width: 601px) {
+  .nav-link span {
+    display: none;
+  }
+
+  .nav-link {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+    border-color: var(--border);
+  }
+
+  .topbar-handle {
+    max-width: max(0px, calc(100% - 500px));
+  }
+}
+
+/* ---------- Bank Accounts panel ---------- */
+.accounts {
+  scroll-margin-top: calc(var(--topbar-h, 67px) + 12px); /* clear of the sticky top bar */
+}
+
+.accounts-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.accounts-head .card-back {
+  align-self: center;
+}
+
+.accounts-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.accounts-title h1 {
+  margin: 2px 0 0;
+  font-size: 1.35rem;
+}
+
+.accounts-head .btn {
+  flex-shrink: 0;
+}
+
+/* Empty states */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 36px 16px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.empty-state > svg {
+  width: 36px;
+  height: 36px;
+  color: var(--accent);
+}
+
+.empty-state p {
+  margin: 0;
+}
+
+.empty-state .btn {
+  margin-top: 10px;
+}
+
+.empty-note {
+  margin: 8px 0 0;
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+/* Account picker: one card per account; the selected one is highlighted. */
+.account-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.account-chip {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 14px 12px 18px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), transform 0.15s var(--ease);
+  animation: fade-up 0.3s var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+/* Colour strip on the left: the bank's colour (same as in the plan breakdown). */
+.account-chip::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: var(--bank, var(--accent));
+}
+
+.account-chip:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  transform: translateY(-1px);
+}
+
+.account-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.account-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.account-chip-name {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.account-chip-balance {
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-chip-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* Selected account */
+.account-detail {
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.account-detail-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 14px;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.account-detail-head h2::before {
+  content: "";
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bank, var(--accent));
+}
+
+.balance-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.balance-card {
+  --c: var(--accent);
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--c) 30%, var(--border));
+  border-radius: 14px;
+}
+
+.balance-available { --c: var(--ok); }
+.balance-hold { --c: var(--savings); }
+.balance-cr { --c: var(--accent); }
+.balance-dr { --c: var(--danger); }
+
+.balance-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.balance-value {
+  overflow: hidden;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--c) 70%, var(--text));
+}
+
+/* The available balance is the main figure: a step larger. */
+.balance-available .balance-value {
+  font-size: 1.45rem;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.entries-title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.entries-table td {
+  vertical-align: middle;
+}
+
+.entry-date time {
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-time {
+  margin-left: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* CR / DR / Hold / Release labels: tinted from the theme colours, readable in both themes. */
+.entry-badge {
+  --c: var(--accent);
+  display: inline-block;
+  padding: 2px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--c) 80%, var(--text));
+  background: color-mix(in srgb, var(--c) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+  border-radius: 999px;
+}
+
+.entry-badge.cr,
+.entry-amount.cr { --c: var(--ok); }
+.entry-badge.dr,
+.entry-amount.dr { --c: var(--danger); }
+.entry-badge.hold,
+.entry-amount.hold { --c: var(--savings); }
+.entry-badge.release,
+.entry-amount.release { --c: var(--accent); }
+
+.entry-amount {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--c) 75%, var(--text));
+}
+
+/* Credit / Debit (or Hold / Release) switch in the entry popup */
+.kind-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.kind-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.kind-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kind-option:hover {
+  color: var(--text);
+}
+
+.kind-option:has(input:checked) {
+  color: #fff;
+  background: var(--primary-bg);
+  box-shadow: var(--shadow);
+}
+
+.kind-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Tablet and smaller: two balances per row. */
+@media (max-width: 1100px) {
+  .balance-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  /* Phone top bar: [☰] .... @username .... [avatar] [⋮]. Bank Accounts is in the ⋮ menu,
+     Edit Name / Change Username / Change Password under the avatar. */
+  .topnav {
+    display: none;
+  }
+
+  .topbar .profile-btn {
+    display: flex;
+  }
+
+  .topbar .user {
+    gap: 8px;
+  }
+
+  .topbar-handle {
+    max-width: max(0px, calc(100% - 200px));
+  }
+
+  .accounts-head {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .accounts-title h1 {
+    font-size: 1.15rem;
+  }
+
+  /* "+" only on the add button, to keep the title readable. */
+  .accounts-head .btn span {
+    display: none;
+  }
+
+  .accounts-head .btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+  }
+
+  .account-list {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+  }
+
+  .balance-card {
+    padding: 12px;
+  }
+
+  .balance-value,
+  .balance-available .balance-value {
+    font-size: 1.05rem;
+  }
+
+  .balance-label {
+    font-size: 0.68rem;
+  }
+
+  /* Four actions as a 2 x 2 grid of comfortable touch targets. */
+  .account-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .account-actions .btn {
+    min-height: 42px;
+    justify-content: center;
+  }
+
+  /* Transactions fit the width: the time goes under the date, nothing scrolls sideways. */
+  .entries-table th,
+  .entries-table td {
+    padding: 10px 4px;
+  }
+
+  .entry-time {
+    display: block;
+    margin-left: 0;
   }
 }

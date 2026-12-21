@@ -98,14 +98,23 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="brand"><span class="logo">₹</span> Salary Manager</div>
+        <!-- Laptop / tablet: main navigation after the brand. Phones: Bank Accounts is in the ⋮ menu. -->
+        <nav class="topnav" aria-label="Main">
+          <button type="button" class="nav-link" id="nav-accounts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>
+            <span>Bank Accounts</span>
+          </button>
+        </nav>
       </div>
       <!-- Centre of the top bar: the @username -->
       <span class="topbar-handle" id="top-handle"></span>
       <div class="user">
-        <button type="button" class="profile-btn" id="profile-btn" title="Profile" aria-label="Open Profile">
+        <!-- Profile menu: Profile, Edit Name, Change Username, Change Password, Log Out -->
+        <button type="button" class="profile-btn" id="profile-btn" title="Profile Menu" aria-label="Open Profile Menu"
+          aria-haspopup="menu" aria-expanded="false">
           <span class="avatar" id="user-avatar"></span>
         </button>
-        <!-- Phones only: replaces the avatar; opens Profile / Create plan / Log out -->
+        <!-- Phones only: Bank Accounts / Create Plan / theme (profile options stay under the avatar) -->
         <button type="button" class="more-btn" id="more-btn" aria-label="More Options" title="More Options"
           aria-haspopup="menu" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
@@ -300,6 +309,74 @@
               Change Password
             </button>
           </div>
+        </div>
+
+        <!-- Bank accounts: every credit, debit, hold and release is entered by hand -->
+        <div id="accounts" class="card accounts" hidden>
+          <div class="accounts-head">
+            <button type="button" class="card-back" id="accounts-back" aria-label="Back" title="Back">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+            </button>
+            <div class="accounts-title">
+              <p class="eyebrow">Bank Accounts</p>
+              <h1>Your Accounts</h1>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="add-account-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Add Account</span>
+            </button>
+          </div>
+
+          <div class="empty-state" id="accounts-empty" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>
+            <p><strong>No bank accounts yet.</strong></p>
+            <p class="muted">Add an account, then record its credits, debits and holds by hand.</p>
+            <button type="button" class="btn btn-secondary btn-sm" id="empty-add-account-btn">Add Your First Account</button>
+          </div>
+
+          <div class="account-list" id="account-list" aria-label="Your bank accounts"></div>
+
+          <section class="account-detail" id="account-detail" aria-labelledby="account-name" hidden>
+            <div class="account-detail-head">
+              <p class="eyebrow">Selected Account</p>
+              <h2 id="account-name"></h2>
+            </div>
+            <div class="balance-grid">
+              <div class="balance-card balance-available">
+                <span class="balance-label">Available Balance</span>
+                <strong class="balance-value" id="bal-available"></strong>
+              </div>
+              <div class="balance-card balance-hold">
+                <span class="balance-label">On-Hold Amount</span>
+                <strong class="balance-value" id="bal-hold"></strong>
+              </div>
+              <div class="balance-card balance-cr">
+                <span class="balance-label">Credit Transactions (CR)</span>
+                <strong class="balance-value" id="bal-cr"></strong>
+              </div>
+              <div class="balance-card balance-dr">
+                <span class="balance-label">Debit Transactions (DR)</span>
+                <strong class="balance-value" id="bal-dr"></strong>
+              </div>
+            </div>
+            <div class="account-actions">
+              <button type="button" class="btn btn-outline btn-sm" data-entry="CR">+ Credit (CR)</button>
+              <button type="button" class="btn btn-outline btn-sm" data-entry="DR">− Debit (DR)</button>
+              <button type="button" class="btn btn-outline btn-sm" data-entry="HOLD">Place Hold</button>
+              <button type="button" class="btn btn-outline btn-sm" data-entry="RELEASE">Release Hold</button>
+            </div>
+
+            <h3 class="entries-title">Transactions</h3>
+            <div class="table-wrap">
+              <table class="entries-table" id="entries-table">
+                <thead>
+                  <tr><th>Date</th><th>Type</th><th class="num">Amount</th></tr>
+                </thead>
+                <tbody id="entries-body"></tbody>
+              </table>
+            </div>
+            <p class="empty-note" id="entries-empty" hidden>No transactions yet. Add a credit to start this account's balance.</p>
+          </section>
         </div>
 
         <!-- Plan editor -->
@@ -562,6 +639,54 @@
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
         <button type="submit" class="btn btn-primary" id="pw-submit-btn">Update Password</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="account-dialog" class="modal" aria-labelledby="account-dialog-title">
+    <form id="account-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="account-dialog-title">Add Bank Account</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <fieldset class="fields stack">
+        <label>Account Name
+          <input name="name" maxlength="60" placeholder="e.g. HDFC Salary Account" required>
+          <span class="hint">A new account starts at ₹0. Add a credit to set its balance.</span>
+        </label>
+      </fieldset>
+      <p class="form-error" hidden></p>
+      <p class="form-success" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Account</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- One popup for all four manual entries: Credit / Debit (transaction) or Hold / Release -->
+  <dialog id="entry-dialog" class="modal" aria-labelledby="entry-dialog-title">
+    <form id="entry-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="entry-dialog-title">Add Transaction</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <fieldset class="fields stack">
+        <p class="muted small" id="entry-account"></p>
+        <div class="kind-switch" role="radiogroup" aria-label="Type">
+          <label class="kind-option"><input type="radio" name="kind" value="CR"><span id="kind-a-label">Credit (CR)</span></label>
+          <label class="kind-option"><input type="radio" name="kind" value="DR"><span id="kind-b-label">Debit (DR)</span></label>
+        </div>
+        <label>Amount (₹)
+          <input name="amount" inputmode="numeric" placeholder="e.g. 5,000" required>
+          <span class="hint" id="entry-hint"></span>
+        </label>
+      </fieldset>
+      <p class="form-error" hidden></p>
+      <p class="form-success" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
       </div>
     </form>
   </dialog>

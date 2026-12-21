@@ -416,6 +416,8 @@ async function logOut() {
   setWindowFlag(false);
   plans = [];
   currentPlan = null;
+  accounts = [];
+  currentAccount = null;
   showAuthForm("login");
   showAuth();
 }
@@ -524,9 +526,20 @@ async function startApp(username) {
 }
 
 function showPanel(name) {
-  const panels = { welcome: $("welcome"), plan: $("plan-view"), editor: $("editor"), profile: $("profile") };
+  const panels = {
+    welcome: $("welcome"),
+    plan: $("plan-view"),
+    editor: $("editor"),
+    profile: $("profile"),
+    accounts: $("accounts"),
+  };
   Object.entries(panels).forEach(([key, panel]) => (panel.hidden = key !== name));
   replayEnter(panels[name]);
+  // Header link shows when the Bank Accounts section is open.
+  const nav = $("nav-accounts");
+  nav.classList.toggle("active", name === "accounts");
+  if (name === "accounts") nav.setAttribute("aria-current", "page");
+  else nav.removeAttribute("aria-current");
 }
 
 async function loadPlans() {
@@ -696,6 +709,8 @@ const AT_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>';
 const LOCK_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const BANK_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>';
 const UPLOAD_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>';
 
@@ -787,18 +802,27 @@ async function editPlan(id) {
   openEditor(currentPlan);
 }
 
-// Phone top bar: three-dot menu in place of the avatar.
+// Phone top bar, three-dot menu: Bank Accounts and app actions. The profile options
+// (Edit Name / Change Username / Change Password) live under the avatar instead; the two
+// groups are kept apart on purpose.
 $("more-btn").addEventListener("click", () =>
   openPopMenu($("more-btn"), [
-    { label: "Profile", icon: USER_SVG, action: openProfile },
+    { label: "Bank Accounts", icon: BANK_SVG, action: openAccounts },
     { label: "Create Plan", icon: PLUS_SVG, action: () => openEditor(null) },
-    { label: "Edit Name", icon: EDIT_SVG, action: () => $("open-name-btn").click() },
-    { label: "Change Username", icon: AT_SVG, action: () => $("open-username-btn").click() },
-    { label: "Change Password", icon: LOCK_SVG, action: () => $("open-password-btn").click() },
     // Says what it switches to: Light Mode while dark, Dark Mode while light.
     currentTheme() === "dark"
       ? { label: "Light Mode", icon: SUN_SVG, action: () => setTheme("light") }
       : { label: "Dark Mode", icon: MOON_SVG, action: () => setTheme("dark") },
+  ])
+);
+
+// Avatar (every screen size): the profile menu.
+$("profile-btn").addEventListener("click", () =>
+  openPopMenu($("profile-btn"), [
+    { label: "Profile", icon: USER_SVG, action: openProfile },
+    { label: "Edit Name", icon: EDIT_SVG, action: () => $("open-name-btn").click() },
+    { label: "Change Username", icon: AT_SVG, action: () => $("open-username-btn").click() },
+    { label: "Change Password", icon: LOCK_SVG, action: () => $("open-password-btn").click() },
     { label: "Log Out", icon: LOGOUT_SVG, danger: true, action: logOut },
   ])
 );
@@ -1133,7 +1157,6 @@ function renderProfile(user) {
 
 let profileUser = null;
 
-$("profile-btn").addEventListener("click", openProfile);
 $("profile-close-btn").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));
 
 function setSuccess(form, text) {
@@ -1242,7 +1265,7 @@ async function verifyPasswordCode() {
 
 $("pw-verify-btn").addEventListener("click", verifyPasswordCode);
 
-[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog, revealDialog].forEach((dialog) => {
+[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog, revealDialog, $("account-dialog"), $("entry-dialog")].forEach((dialog) => {
   dialog.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
   // Clicking the dimmed backdrop (outside the box) closes the popup.
   dialog.addEventListener("click", (event) => {
@@ -1533,6 +1556,223 @@ passwordForm.addEventListener("submit", (event) => {
       }),
     () => "Password updated successfully. Other devices have been logged out."
   );
+});
+
+// ---------- Bank accounts ----------
+// A user can have several accounts. Every credit (CR), debit (DR), hold and release is entered
+// by hand; the server computes the balances from those entries and refuses anything that would
+// make the available balance negative (no overdraft).
+
+let accounts = [];          // the user's accounts with their balances
+let currentAccount = null;  // selected account, with its entries
+
+const ENTRY_TYPES = {
+  CR: { label: "Credit", short: "CR", sign: "+", className: "cr" },
+  DR: { label: "Debit", short: "DR", sign: "−", className: "dr" },
+  HOLD: { label: "Hold", short: "Hold", sign: "", className: "hold" },
+  RELEASE: { label: "Release", short: "Release", sign: "", className: "release" },
+};
+
+async function openAccounts(accountId) {
+  closeDrawer();
+  showPanel("accounts");
+  await loadAccounts(typeof accountId === "number" ? accountId : currentAccount && currentAccount.id);
+  // Tablets: the panels sit under My Plans, so bring the section into view once it is filled.
+  if (window.matchMedia("(min-width: 601px) and (max-width: 860px)").matches) {
+    $("accounts").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
+}
+
+async function loadAccounts(selectId) {
+  try {
+    accounts = (await api("/api/accounts")).accounts;
+  } catch (err) {
+    toast(err.message);
+    accounts = [];
+  }
+  const keep = accounts.find((a) => a.id === selectId) || accounts[0];
+  if (keep) await selectAccount(keep.id);
+  else currentAccount = null;
+  renderAccounts();
+}
+
+async function selectAccount(id) {
+  try {
+    currentAccount = await api(`/api/accounts/${id}`);
+  } catch (err) {
+    toast(err.message);
+    return;
+  }
+  renderAccounts();
+}
+
+function renderAccounts() {
+  const list = $("account-list");
+  list.replaceChildren();
+  $("accounts-empty").hidden = accounts.length > 0;
+  list.hidden = !accounts.length;
+  accounts.forEach((account, index) => {
+    const selected = Boolean(currentAccount && currentAccount.id === account.id);
+    const button = el(
+      "button",
+      {
+        type: "button",
+        className: "account-chip" + (selected ? " active" : ""),
+        "--bank": bankColor(account.name),
+        "--i": index,
+        title: account.name,
+        onclick: () => selectAccount(account.id),
+      },
+      el("span", { className: "account-chip-name", textContent: account.name }),
+      el("span", { className: "account-chip-balance", textContent: formatINR(account.available) }),
+      el("span", { className: "account-chip-label", textContent: account.on_hold ? `${formatINR(account.on_hold)} on hold` : "Available" })
+    );
+    button.setAttribute("aria-pressed", String(selected));
+    list.append(button);
+  });
+
+  const detail = $("account-detail");
+  detail.hidden = !currentAccount;
+  if (!currentAccount) return;
+  const acc = currentAccount;
+  detail.style.setProperty("--bank", bankColor(acc.name));
+  $("account-name").textContent = acc.name;
+  $("bal-available").textContent = formatINR(acc.available);
+  $("bal-hold").textContent = formatINR(acc.on_hold);
+  $("bal-cr").textContent = formatINR(acc.credits);
+  $("bal-dr").textContent = formatINR(acc.debits);
+
+  const body = $("entries-body");
+  body.replaceChildren();
+  acc.entries.forEach((entry, index) => {
+    const type = ENTRY_TYPES[entry.kind];
+    const when = new Date(entry.created_at);
+    body.append(
+      el(
+        "tr",
+        { "--i": index },
+        el(
+          "td",
+          { className: "entry-date" },
+          el("time", {
+            dateTime: entry.created_at,
+            textContent: when.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\//g, "-"),
+          }),
+          el("span", { className: "entry-time", textContent: when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) })
+        ),
+        el("td", {}, el("span", { className: "entry-badge " + type.className, textContent: type.label + (type.short !== type.label ? ` (${type.short})` : "") })),
+        el("td", { className: "num entry-amount " + type.className, textContent: type.sign + formatINR(entry.amount) })
+      )
+    );
+  });
+  $("entries-table").hidden = !acc.entries.length;
+  $("entries-empty").hidden = acc.entries.length > 0;
+}
+
+// Add account
+const accountDialog = $("account-dialog");
+const entryDialog = $("entry-dialog");
+
+function openAccountDialog() {
+  openDialog(accountDialog);
+}
+
+$("add-account-btn").addEventListener("click", openAccountDialog);
+$("empty-add-account-btn").addEventListener("click", openAccountDialog);
+$("nav-accounts").addEventListener("click", () => openAccounts());
+$("accounts-back").addEventListener("click", () => (currentPlan ? showPanel("plan") : showPanel("welcome")));
+
+$("account-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  setError(form, "");
+  try {
+    const account = await withBusy(form, () =>
+      api("/api/accounts", { method: "POST", body: JSON.stringify({ name: form.name.value.trim() }) })
+    );
+    accountDialog.close();
+    toast(`Account “${account.name}” added.`);
+    await loadAccounts(account.id);
+  } catch (err) {
+    setError(form, err.message);
+  }
+});
+
+// Manual entries. Credit / Debit share one popup ("Add Transaction"), Hold / Release another
+// look of the same popup; the button pressed picks the starting type.
+const ENTRY_MODES = {
+  transaction: { title: "Add Transaction", kinds: ["CR", "DR"], labels: ["Credit (CR)", "Debit (DR)"] },
+  hold: { title: "Manage Hold", kinds: ["HOLD", "RELEASE"], labels: ["Place on Hold", "Release Hold"] },
+};
+
+function entryHint(kind) {
+  if (!currentAccount) return "";
+  if (kind === "CR") return `Adds to the available balance (now ${formatINR(currentAccount.available)}).`;
+  if (kind === "DR") return `At most the available balance: ${formatINR(currentAccount.available)}.`;
+  if (kind === "HOLD") return `Moves money out of the available balance. At most ${formatINR(currentAccount.available)}.`;
+  return `Moves money back to the available balance. At most ${formatINR(currentAccount.on_hold)} (on hold).`;
+}
+
+function openEntryDialog(kind) {
+  if (!currentAccount) return;
+  const mode = ["CR", "DR"].includes(kind) ? ENTRY_MODES.transaction : ENTRY_MODES.hold;
+  openDialog(entryDialog, (form) => {
+    $("entry-dialog-title").textContent = mode.title;
+    $("entry-account").textContent = `Account: ${currentAccount.name}`;
+    const radios = form.querySelectorAll("[name=kind]");
+    radios.forEach((radio, i) => {
+      radio.value = mode.kinds[i];
+      radio.checked = mode.kinds[i] === kind;
+    });
+    $("kind-a-label").textContent = mode.labels[0];
+    $("kind-b-label").textContent = mode.labels[1];
+    $("entry-hint").textContent = entryHint(kind);
+  });
+  entryDialog.querySelector("[name=amount]").focus();
+}
+
+document.querySelectorAll("[data-entry]").forEach((button) =>
+  button.addEventListener("click", () => openEntryDialog(button.dataset.entry))
+);
+
+$("entry-form").addEventListener("change", (event) => {
+  if (event.target.name === "kind") $("entry-hint").textContent = entryHint(event.target.value);
+});
+
+$("entry-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  setError(form, "");
+  const kind = form.querySelector("[name=kind]:checked").value;
+  const amount = parseAmount(form.amount.value);
+  if (Number.isNaN(amount) || amount <= 0) {
+    setError(form, "Enter a whole-number amount greater than 0.");
+    form.amount.focus();
+    return;
+  }
+  // Same checks as the server, so the message shows without a round trip.
+  const limit = kind === "DR" || kind === "HOLD" ? currentAccount.available : kind === "RELEASE" ? currentAccount.on_hold : Infinity;
+  if (amount > limit) {
+    setError(form, kind === "RELEASE"
+      ? `Only ${formatINR(limit)} is on hold.`
+      : `That is more than the available balance (${formatINR(limit)}).`);
+    form.amount.focus();
+    return;
+  }
+  try {
+    const account = await withBusy(form, () =>
+      api(`/api/accounts/${currentAccount.id}/entries`, { method: "POST", body: JSON.stringify({ kind, amount }) })
+    );
+    entryDialog.close();
+    currentAccount = account;
+    const index = accounts.findIndex((a) => a.id === account.id);
+    if (index !== -1) accounts[index] = { ...accounts[index], ...account };
+    renderAccounts();
+    const done = { CR: "Credit added", DR: "Debit added", HOLD: "Amount placed on hold", RELEASE: "Hold released" }[kind];
+    toast(`${done}: ${formatINR(amount)}.`);
+  } catch (err) {
+    setError(form, err.message);
+  }
 });
 
 // ---------- Plan editor ----------

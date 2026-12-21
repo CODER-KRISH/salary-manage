@@ -81,3 +81,29 @@ BEGIN
   END IF;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS plans_user_salary_date_idx ON plans (user_id, salary, plan_date);
+
+-- Bank accounts: a user can have several. Only a name is stored for now (other details such as
+-- bank, account number or IFSC are still to be confirmed). Every account starts at ₹0.
+CREATE TABLE IF NOT EXISTS bank_accounts (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  name       VARCHAR(60)  NOT NULL,
+  created_at TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bank_accounts_user_id_idx ON bank_accounts (user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS bank_accounts_user_name_idx ON bank_accounts (user_id, lower(name));
+
+-- Everything that changes an account's balances, all entered by hand by the user:
+--   CR = credit (money in), DR = debit (money out),
+--   HOLD = move money from available to on hold, RELEASE = move it back.
+-- Balances are always computed from these rows:
+--   on hold   = HOLD - RELEASE
+--   available = CR - DR - on hold
+CREATE TABLE IF NOT EXISTS bank_entries (
+  id         SERIAL PRIMARY KEY,
+  account_id INTEGER     NOT NULL REFERENCES bank_accounts (id) ON DELETE CASCADE,
+  kind       VARCHAR(7)  NOT NULL CHECK (kind IN ('CR', 'DR', 'HOLD', 'RELEASE')),
+  amount     BIGINT      NOT NULL CHECK (amount > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bank_entries_account_id_idx ON bank_entries (account_id, created_at);

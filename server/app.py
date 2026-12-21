@@ -789,6 +789,140 @@ def import_samples():
     return jsonify(added=added)
 
 
+# ---------- Bank accounts (always scoped to the logged-in user) ----------
+# Every credit, debit, hold and release is entered by hand; nothing is generated from plans.
+# Balances are computed from the entries, so they always match the recorded history:
+#   on hold = HOLD - RELEASE,  available = CR - DR - on hold.
+
+MAX_ACCOUNT_NAME = 60
+MAX_ACCOUNTS = 50
+MAX_ENTRY_AMOUNT = 1_000_000_000
+ENTRY_KINDS = {"CR", "DR", "HOLD", "RELEASE"}
+
+BALANCES_SQL = """
+    SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'CR'), 0)::bigint      AS credits,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'DR'), 0)::bigint      AS debits,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'HOLD'), 0)::bigint    AS held,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'RELEASE'), 0)::bigint AS released
+      FROM bank_entries WHERE account_id = %s"""
+
+
+def balances(db, account_id):
+    row = db.execute(BALANCES_SQL, (account_id,)).fetchone()
+    on_hold = row["held"] - row["released"]
+    return {
+        "available": row["credits"] - row["debits"] - on_hold,
+        "on_hold": on_hold,
+        "credits": row["credits"],
+        "debits": row["debits"],
+    }
+
+
+def owned_account(db, account_id, lock=False):
+    """The account, only if it belongs to the logged-in user. lock=True holds a row lock until
+    the transaction ends, so two entries saved at the same moment can't both spend the same money."""
+    row = db.execute(
+        "SELECT id, name, created_at FROM bank_accounts WHERE id = %s AND user_id = %s"
+        + (" FOR UPDATE" if lock else ""),
+        (account_id, session["user_id"]),
+    ).fetchone()
+    if row is None:
+        raise ApiError("Bank account not found.", 404)
+    return row
+
+
+def account_json(db, row):
+    return {"id": row["id"], "name": row["name"], "created_at": row["created_at"].isoformat(),
+            **balances(db, row["id"])}
+
+
+def clean_account_name(value):
+    name = " ".join(str(value or "").split())
+    if not name:
+        raise ApiError("Account name is required.")
+    if len(name) > MAX_ACCOUNT_NAME:
+        raise ApiError(f"Account name: at most {MAX_ACCOUNT_NAME} characters.")
+    return name
+
+
+@app.get("/api/accounts")
+@login_required
+def list_accounts():
+    db = get_db()
+    rows = db.execute(
+        "SELECT id, name, created_at FROM bank_accounts WHERE user_id = %s ORDER BY created_at, id",
+        (session["user_id"],),
+    ).fetchall()
+    return jsonify(accounts=[account_json(db, row) for row in rows])
+
+
+@app.post("/api/accounts")
+@login_required
+def create_account():
+    name = clean_account_name(json_body().get("name"))
+    db = get_db()
+    count = db.execute(
+        "SELECT COUNT(*) AS n FROM bank_accounts WHERE user_id = %s", (session["user_id"],)
+    ).fetchone()["n"]
+    if count >= MAX_ACCOUNTS:
+        raise ApiError(f"You can have at most {MAX_ACCOUNTS} bank accounts.")
+    try:
+        row = db.execute(
+            "INSERT INTO bank_accounts (user_id, name) VALUES (%s, %s) RETURNING id, name, created_at",
+            (session["user_id"], name),
+        ).fetchone()
+    except errors.UniqueViolation:
+        raise ApiError(f'You already have an account called "{name}".', 409)
+    return jsonify(account_json(db, row)), 201
+
+
+@app.get("/api/accounts/<int:account_id>")
+@login_required
+def get_account(account_id):
+    db = get_db()
+    account = account_json(db, owned_account(db, account_id))
+    entries = db.execute(
+        "SELECT id, kind, amount, created_at FROM bank_entries WHERE account_id = %s ORDER BY created_at DESC, id DESC",
+        (account_id,),
+    ).fetchall()
+    for entry in entries:
+        entry["created_at"] = entry["created_at"].isoformat()
+    account["entries"] = entries
+    return jsonify(account)
+
+
+@app.post("/api/accounts/<int:account_id>/entries")
+@login_required
+def add_entry(account_id):
+    """Record one manual credit (CR), debit (DR), hold or release on the account."""
+    data = json_body()
+    kind = str(data.get("kind", "")).strip().upper()
+    if kind not in ENTRY_KINDS:
+        raise ApiError("Choose Credit, Debit, Hold or Release.")
+    amount = data.get("amount")
+    if isinstance(amount, bool) or not isinstance(amount, int):
+        raise ApiError("Amount must be a whole number.")
+    if amount <= 0:
+        raise ApiError("Amount must be greater than 0.")
+    if amount > MAX_ENTRY_AMOUNT:
+        raise ApiError("Amount is too large.")
+
+    db = get_db()
+    with db.transaction():
+        owned_account(db, account_id, lock=True)
+        current = balances(db, account_id)
+        # No overdraft: a debit or hold may not take the available balance below zero.
+        if kind == "DR" and amount > current["available"]:
+            raise ApiError(f"Debit is more than the available balance (₹{current['available']:,}).")
+        if kind == "HOLD" and amount > current["available"]:
+            raise ApiError(f"Hold is more than the available balance (₹{current['available']:,}).")
+        if kind == "RELEASE" and amount > current["on_hold"]:
+            raise ApiError(f"Release is more than the amount on hold (₹{current['on_hold']:,}).")
+        db.execute("INSERT INTO bank_entries (account_id, kind, amount) VALUES (%s, %s, %s)",
+                   (account_id, kind, amount))
+    return get_account(account_id), 201
+
+
 # ---------- Static site ----------
 
 @app.get("/")
