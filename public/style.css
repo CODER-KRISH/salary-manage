@@ -3425,6 +3425,15 @@ body:not(.section-accounts) #accounts-drawer {
 .entry-badge.transfer,
 .entry-amount.transfer { --c: var(--buffer); }
 
+/* Available balance right after the entry, in small text under its amount. */
+.entry-balance {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
 .entry-counterpart {
   display: block;
   margin-top: 3px;
@@ -3553,11 +3562,12 @@ body:not(.section-accounts) #accounts-drawer {
     outline-offset: 2px;
   }
 
-  /* Add Entry: just the + on phones. */
+  /* Add Entry: just the +, the same size and shape as the avatar in the top bar (34px). */
   #add-entry-btn {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     padding: 0;
+    border-radius: 10px;
   }
 
   #add-entry-btn span {
@@ -3565,8 +3575,8 @@ body:not(.section-accounts) #accounts-drawer {
   }
 
   #add-entry-btn svg {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
   }
 
   /* Accounts drawer head: [search] ..... Bank Accounts ..... [✕], like My Plans: no + here
@@ -3617,10 +3627,29 @@ body:not(.section-accounts) #accounts-drawer {
     margin: 16px;
   }
 
-  /* Transactions fit the width: the time goes under the date, nothing scrolls sideways. */
+  /* Transactions fit the width: the time goes under the date, nothing scrolls sideways.
+     A step smaller than on laptops, so more entries fit on the screen. */
+  .entries-table {
+    font-size: 0.82rem;
+  }
+
   .entries-table th,
   .entries-table td {
-    padding: 10px 4px;
+    padding: 8px 4px;
+  }
+
+  .entries-table th {
+    font-size: 0.68rem;
+  }
+
+  .entries-table .entry-badge {
+    padding: 1px 8px;
+    font-size: 0.7rem;
+  }
+
+  .entry-time,
+  .entry-balance {
+    font-size: 0.7rem;
   }
 
   .entry-time {

@@ -1709,6 +1709,15 @@ function renderAccounts() {
   $("bal-cr").textContent = formatINR(acc.credits);
   $("bal-dr").textContent = formatINR(acc.debits);
 
+  // Available balance after each entry, worked out from the oldest entry forward.
+  const AVAILABLE_CHANGE = { CR: 1, TR_IN: 1, RELEASE: 1, DR: -1, TR_OUT: -1, HOLD: -1 };
+  const balanceAfter = new Map();
+  let running = 0;
+  [...acc.entries].reverse().forEach((entry) => {
+    running += AVAILABLE_CHANGE[entry.kind] * entry.amount;
+    balanceAfter.set(entry.id, running);
+  });
+
   const body = $("entries-body");
   body.replaceChildren();
   acc.entries.forEach((entry, index) => {
@@ -1736,7 +1745,12 @@ function renderAccounts() {
             ? el("span", { className: "entry-counterpart", textContent: `${type.prefix} ${entry.counterpart || "a deleted account"}` })
             : ""
         ),
-        el("td", { className: "num entry-amount " + type.className, textContent: type.sign + formatINR(entry.amount) })
+        el(
+          "td",
+          { className: "num entry-amount " + type.className },
+          type.sign + formatINR(entry.amount),
+          el("span", { className: "entry-balance", textContent: `Bal ${formatINR(balanceAfter.get(entry.id))}` })
+        )
       )
     );
   });
