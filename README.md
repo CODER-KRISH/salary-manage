@@ -13,11 +13,12 @@ Each user logs in with a username and password and only sees their own plans, wh
 - Delete several plans at once: tick the checkbox next to **My plans** to select all, untick the ones to keep, click **Delete**
 - Import an example plan (₹14,800, dated 01-01-2026) to get started
 - Profile page: change name, username, password and recovery code
-- Profile menu under the avatar (top right): Profile, Edit Name, Change Username, Change Password, Log Out
+- Avatar menu (top right). Laptop: Profile, Dark / Light Mode, Log Out. Phones: Create Plan, Add Account, Profile.
+  Name, username, password and recovery code are changed on the Profile page
 - Bank accounts: several accounts per user, each with its Available Balance, On-Hold Amount, total Credits (CR)
   and total Debits (DR). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
   A debit or hold can't make the available balance negative, and a release can't exceed the amount on hold.
-  Desktop: **Bank Accounts** link in the header. Phones: the three-dot menu
+  Desktop: **Bank Accounts** link in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
 - Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
 - Compact phone layout: plans shown as salary chips, plan date next to the plan name
 
@@ -213,19 +214,20 @@ There is no automated test suite yet. After starting the app, go through this ch
     - Untick the header checkbox (or press **Esc**) instead: everything returns to normal.
 
 ### Profile
-10. Click your avatar (top right) to open the profile menu: **Profile**, **Edit Name**, **Change Username**,
-    **Change Password** and **Log Out**. Each option opens its form with Save and Cancel.
-    In **Profile** you can also show the recovery code (asks for your password).
+10. Click your avatar (top right). On a laptop the menu has **Profile**, **Dark / Light Mode** and **Log Out**;
+    on a phone it has **Create Plan**, **Add Account** and **Profile**.
+    The Profile page has **Edit Name**, **Recovery Code**, **Change Username** and **Change Password**
+    (each opens its form with Save and Cancel); on phones the theme and Log Out buttons are in its top-right corner.
 11. **Forgot password:** log out, click **Forgot username or password?**, and use your recovery code to set a
     new password.
 
 ### Bank accounts
-12. Click **Bank Accounts** in the header (on a phone: the three-dot menu → **Bank Accounts**, which opens the
-    accounts list). The left column now lists your bank accounts instead of your plans, like **My Plans**.
+12. Click **Bank Accounts** in the header (on a phone: ☰ → the **Accounts** tab at the top of the drawer;
+    **Plans** switches back). The left column now lists your bank accounts instead of your plans, like **My Plans**.
     With no accounts you see an empty state; click **Add Your First Account** (or **+**) and give it a name.
 13. Add a second account: both appear in the list on the left; click one to show it on the right.
     Its name, balances, **Add Entry** and the **Transactions** heading stay put; only the entries scroll.
-    The back arrow at the top of the list (phones: three-dot menu → **My Plans**) returns to your plans.
+    The back arrow at the top of the list returns to your plans. On phones **Add Entry** is just a **+** button.
 14. Click **Add Entry**, pick a type tile and enter an amount:
     **+ Credit (CR)** ₹10,000 → Available ₹10,000, Credits ₹10,000.
     **− Debit (DR)** ₹2,000 → Available ₹8,000, Debits ₹2,000.

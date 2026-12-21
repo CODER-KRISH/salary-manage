@@ -2660,11 +2660,16 @@ tfoot .num {
     cursor: default !important;
   }
 
-  /* Profile: Edit name / Change username / Change password are
-     in the avatar's profile menu, so those buttons go. The recovery code is
-     shown with the eye button on its tile. */
+  /* Profile: Edit Name / Recovery Code / Change Username / Change Password as a 2 x 2 grid. */
   .profile-actions {
-    display: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .profile-actions .btn {
+    padding: 10px 8px;
+    font-size: 0.85rem;
   }
 
   .profile-head .card-back {
@@ -2677,9 +2682,19 @@ tfoot .num {
     right: 14px;
   }
 
-  /* Phones switch theme from the three-dot menu, so the profile card only keeps Log Out. */
+  /* Phones switch theme and log out from the profile card's top-right corner:
+     the theme button is icon-only, and the photo starts below that button row. */
   .profile-corner [data-theme-toggle] {
-    display: none; /* only the theme button: Log Out shares the theme-btn look */
+    width: 34px;
+    padding: 0;
+  }
+
+  .profile-corner [data-theme-toggle] span {
+    display: none;
+  }
+
+  .profile-head {
+    padding-top: 40px;
   }
 
   .profile-head h1 {
@@ -3371,6 +3386,11 @@ body:not(.section-accounts) #accounts-drawer {
   cursor: not-allowed;
 }
 
+/* Plans / Accounts tabs at the top of the drawer: phones only. */
+.drawer-tabs {
+  display: none;
+}
+
 /* Wide screens: the page doesn't scroll; the account card fills the content column. */
 @media (min-width: 1200px) {
   .content:has(> #accounts:not([hidden])) {
@@ -3390,9 +3410,10 @@ body:not(.section-accounts) #accounts-drawer {
 }
 
 @media (max-width: 600px) {
-  /* Phone top bar: [☰] .... @username .... [avatar] [⋮]. Bank Accounts is in the ⋮ menu,
-     Edit Name / Change Username / Change Password under the avatar. */
-  .topnav {
+  /* Phone top bar: [☰] .... @username .... [avatar]. Plans / Accounts are switched with the
+     tabs in the ☰ drawer; the avatar has Create Plan, Add Account and Profile. */
+  .topnav,
+  .topbar .more-btn {
     display: none;
   }
 
@@ -3400,12 +3421,65 @@ body:not(.section-accounts) #accounts-drawer {
     display: flex;
   }
 
-  .topbar .user {
-    gap: 8px;
+  .topbar-handle {
+    max-width: max(0px, calc(100% - 150px));
   }
 
-  .topbar-handle {
-    max-width: max(0px, calc(100% - 200px));
+  /* Drawer tabs: two tiles, the open section highlighted. */
+  .drawer-tabs {
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .drawer-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 8px;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--card) 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--text) 18%, var(--border));
+    border-radius: 14px;
+    transition: color 0.2s var(--ease), background-color 0.2s var(--ease), border-color 0.2s var(--ease);
+  }
+
+  .drawer-tab svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .drawer-tab.active {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .drawer-tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Add Entry: just the + on phones. */
+  #add-entry-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+  }
+
+  #add-entry-btn span {
+    display: none;
+  }
+
+  #add-entry-btn svg {
+    width: 18px;
+    height: 18px;
   }
 
   /* Accounts drawer head: [Bank Accounts ..... + ✕]; back to the plans is in the ⋮ menu. */

@@ -711,8 +711,6 @@ const AT_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>';
 const LOCK_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-const LIST_SVG =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
 const BANK_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>';
 const UPLOAD_SVG =
@@ -806,34 +804,34 @@ async function editPlan(id) {
   openEditor(currentPlan);
 }
 
-// Phone top bar, three-dot menu: Bank Accounts and app actions. The profile options
-// (Edit Name / Change Username / Change Password) live under the avatar instead; the two
-// groups are kept apart on purpose.
-$("more-btn").addEventListener("click", () =>
-  openPopMenu($("more-btn"), [
-    // Phones: shows the account list (drawer) straight away; pick one to see its details.
-    { label: "Bank Accounts", icon: BANK_SVG, action: () => openAccounts({ showList: true }) },
-    ...(document.body.classList.contains("section-accounts")
-      ? [{ label: "My Plans", icon: LIST_SVG, action: backToPlans }]
-      : []),
-    { label: "Create Plan", icon: PLUS_SVG, action: () => openEditor(null) },
-    // Says what it switches to: Light Mode while dark, Dark Mode while light.
-    currentTheme() === "dark"
-      ? { label: "Light Mode", icon: SUN_SVG, action: () => setTheme("light") }
-      : { label: "Dark Mode", icon: MOON_SVG, action: () => setTheme("dark") },
-  ])
+// Avatar menu. Name, username and password are changed on the Profile page.
+//   Laptop / tablet: Profile, Dark / Light Mode, Log Out.
+//   Phones: Create Plan, Add Account, Profile (theme and Log Out are on the Profile page).
+$("profile-btn").addEventListener("click", () =>
+  openPopMenu(
+    $("profile-btn"),
+    phoneQuery.matches
+      ? [
+          { label: "Create Plan", icon: PLUS_SVG, action: () => openEditor(null) },
+          { label: "Add Account", icon: BANK_SVG, action: addAccountFromMenu },
+          { label: "Profile", icon: USER_SVG, action: openProfile },
+        ]
+      : [
+          { label: "Profile", icon: USER_SVG, action: openProfile },
+          // Says what it switches to: Light Mode while dark, Dark Mode while light.
+          currentTheme() === "dark"
+            ? { label: "Light Mode", icon: SUN_SVG, action: () => setTheme("light") }
+            : { label: "Dark Mode", icon: MOON_SVG, action: () => setTheme("dark") },
+          { label: "Log Out", icon: LOGOUT_SVG, danger: true, action: logOut },
+        ]
+  )
 );
 
-// Avatar (every screen size): the profile menu.
-$("profile-btn").addEventListener("click", () =>
-  openPopMenu($("profile-btn"), [
-    { label: "Profile", icon: USER_SVG, action: openProfile },
-    { label: "Edit Name", icon: EDIT_SVG, action: () => $("open-name-btn").click() },
-    { label: "Change Username", icon: AT_SVG, action: () => $("open-username-btn").click() },
-    { label: "Change Password", icon: LOCK_SVG, action: () => $("open-password-btn").click() },
-    { label: "Log Out", icon: LOGOUT_SVG, danger: true, action: logOut },
-  ])
-);
+// Phones, avatar menu → Add Account: go to the accounts section, then ask for the name.
+async function addAccountFromMenu() {
+  await openAccounts();
+  openAccountDialog();
+}
 
 // ---------- Profile photo ----------
 // The photo is cropped to a centred square and shrunk to 256 px JPEG in the browser,
@@ -937,7 +935,28 @@ function setSection(name) {
   menu.setAttribute("aria-controls", accountsOn ? "accounts-drawer" : "plans-drawer");
   menu.title = accountsOn ? "Bank Accounts" : "My Plans";
   menu.setAttribute("aria-label", accountsOn ? "Open Bank Accounts" : "Open My Plans");
+  document.querySelectorAll("[data-section-tab]").forEach((tab) => {
+    const on = tab.dataset.sectionTab === name;
+    tab.classList.toggle("active", on);
+    tab.setAttribute("aria-selected", String(on));
+  });
 }
+
+// Phone drawer tabs: Plans / Accounts. The drawer stays open and now lists that section;
+// the page behind switches with it.
+document.querySelectorAll("[data-section-tab]").forEach((tab) =>
+  tab.addEventListener("click", async () => {
+    const accountsOn = document.body.classList.contains("section-accounts");
+    if ((tab.dataset.sectionTab === "accounts") === accountsOn) return;
+    if (tab.dataset.sectionTab === "accounts") {
+      showPanel("accounts");
+      await loadAccounts(currentAccount && currentAccount.id);
+    } else {
+      showPanel(currentPlan ? "plan" : "welcome");
+    }
+    activeSidebar().querySelector(`[data-section-tab="${tab.dataset.sectionTab}"]`).focus({ preventScroll: true });
+  })
+);
 
 function closeDrawer() {
   if (!document.body.classList.contains("drawer-open")) return;
@@ -1596,11 +1615,10 @@ const ENTRY_TYPES = {
   RELEASE: { label: "Release", short: "Release", sign: "", className: "release" },
 };
 
-async function openAccounts({ accountId, showList = false } = {}) {
+async function openAccounts({ accountId } = {}) {
   closeDrawer();
   showPanel("accounts");
   await loadAccounts(accountId || (currentAccount && currentAccount.id));
-  if (showList && phoneQuery.matches) openDrawer();
 }
 
 function backToPlans() {

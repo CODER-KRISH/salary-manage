@@ -109,21 +109,28 @@
       <!-- Centre of the top bar: the @username -->
       <span class="topbar-handle" id="top-handle"></span>
       <div class="user">
-        <!-- Profile menu: Profile, Edit Name, Change Username, Change Password, Log Out -->
+        <!-- Profile menu. Laptop: Profile, Dark / Light Mode, Log Out.
+             Phones: Create Plan, Add Account, Profile. Name / username / password are on the Profile page. -->
         <button type="button" class="profile-btn" id="profile-btn" title="Profile Menu" aria-label="Open Profile Menu"
           aria-haspopup="menu" aria-expanded="false">
           <span class="avatar" id="user-avatar"></span>
-        </button>
-        <!-- Phones only: Bank Accounts / Create Plan / theme (profile options stay under the avatar) -->
-        <button type="button" class="more-btn" id="more-btn" aria-label="More Options" title="More Options"
-          aria-haspopup="menu" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
         </button>
       </div>
     </header>
 
     <main class="layout">
       <aside class="sidebar" id="plans-drawer" aria-label="My Plans">
+        <!-- Phones only: switch the drawer between the plans and the bank accounts -->
+        <div class="drawer-tabs" role="tablist" aria-label="Section">
+          <button type="button" class="drawer-tab" role="tab" data-section-tab="plans">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+            <span>Plans</span>
+          </button>
+          <button type="button" class="drawer-tab" role="tab" data-section-tab="accounts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>
+            <span>Accounts</span>
+          </button>
+        </div>
         <!-- [search] ..... My Plans ..... [+] (laptop) / [x] (phone). The search box grows out of
              the search button to the right, up to the button on the other side. -->
         <div class="sidebar-head" id="sidebar-head">
@@ -154,6 +161,17 @@
 
       <!-- Bank accounts section: the accounts list takes the sidebar's place (phones: a drawer). -->
       <aside class="sidebar accounts-sidebar" id="accounts-drawer" aria-label="Bank Accounts">
+        <!-- Phones only: switch the drawer between the plans and the bank accounts -->
+        <div class="drawer-tabs" role="tablist" aria-label="Section">
+          <button type="button" class="drawer-tab" role="tab" data-section-tab="plans">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+            <span>Plans</span>
+          </button>
+          <button type="button" class="drawer-tab" role="tab" data-section-tab="accounts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>
+            <span>Accounts</span>
+          </button>
+        </div>
         <div class="sidebar-head">
           <button type="button" class="head-btn" id="accounts-back" title="Back to My Plans" aria-label="Back to My Plans">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
@@ -350,7 +368,7 @@
                   <p class="eyebrow">Bank Account</p>
                   <h1 id="account-name"></h1>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn">
+                <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn" title="Add Entry" aria-label="Add Entry">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                   <span>Add Entry</span>
                 </button>
