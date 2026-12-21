@@ -360,10 +360,10 @@
               </div>
             </div>
             <div class="account-actions">
-              <button type="button" class="btn btn-outline btn-sm" data-entry="CR">+ Credit (CR)</button>
-              <button type="button" class="btn btn-outline btn-sm" data-entry="DR">− Debit (DR)</button>
-              <button type="button" class="btn btn-outline btn-sm" data-entry="HOLD">Place Hold</button>
-              <button type="button" class="btn btn-outline btn-sm" data-entry="RELEASE">Release Hold</button>
+              <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <span>Add Entry</span>
+              </button>
             </div>
 
             <h3 class="entries-title">Transactions</h3>
@@ -664,18 +664,24 @@
     </form>
   </dialog>
 
-  <!-- One popup for all four manual entries: Credit / Debit (transaction) or Hold / Release -->
+  <!-- Add Entry: pick one of the four types (tiles), then the amount -->
   <dialog id="entry-dialog" class="modal" aria-labelledby="entry-dialog-title">
     <form id="entry-form" class="stack" autocomplete="off">
       <div class="modal-head">
-        <h2 id="entry-dialog-title">Add Transaction</h2>
+        <h2 id="entry-dialog-title">Add Entry</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
       <fieldset class="fields stack">
         <p class="muted small" id="entry-account"></p>
-        <div class="kind-switch" role="radiogroup" aria-label="Type">
-          <label class="kind-option"><input type="radio" name="kind" value="CR"><span id="kind-a-label">Credit (CR)</span></label>
-          <label class="kind-option"><input type="radio" name="kind" value="DR"><span id="kind-b-label">Debit (DR)</span></label>
+        <div class="kind-tiles" role="radiogroup" aria-label="Entry type">
+          <label class="kind-tile cr"><input type="radio" name="kind" value="CR">
+            <strong>+ Credit (CR)</strong><span>Money in</span></label>
+          <label class="kind-tile dr"><input type="radio" name="kind" value="DR">
+            <strong>− Debit (DR)</strong><span>Money out</span></label>
+          <label class="kind-tile hold"><input type="radio" name="kind" value="HOLD">
+            <strong>Place Hold</strong><span>Set money aside</span></label>
+          <label class="kind-tile release"><input type="radio" name="kind" value="RELEASE">
+            <strong>Release Hold</strong><span>Make it available again</span></label>
         </div>
         <label>Amount (₹)
           <input name="amount" inputmode="numeric" placeholder="e.g. 5,000" required>

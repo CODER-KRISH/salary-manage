@@ -224,9 +224,11 @@ There is no automated test suite yet. After starting the app, go through this ch
     With no accounts you see an empty state; click **Add Your First Account** and give it a name.
 13. Add a second account: both appear as cards; click one to select it (it is highlighted and its name is
     shown above the balances).
-14. **+ Credit (CR)** ₹10,000 → Available ₹10,000, Credits ₹10,000.
+14. Click **Add Entry**, pick a type tile and enter an amount:
+    **+ Credit (CR)** ₹10,000 → Available ₹10,000, Credits ₹10,000.
     **− Debit (DR)** ₹2,000 → Available ₹8,000, Debits ₹2,000.
     **Place Hold** ₹3,000 → Available ₹5,000, On hold ₹3,000. **Release Hold** ₹1,000 → Available ₹6,000, On hold ₹2,000.
+    (Release Hold is greyed out while nothing is on hold.)
 15. Try a debit or hold above the available balance, a release above the amount on hold, or an amount of 0:
     each is refused with a message and nothing changes.
 16. Switch to the other account: its balances are untouched. Log in as another user: they don't see these accounts.

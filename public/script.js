@@ -1698,42 +1698,30 @@ $("account-form").addEventListener("submit", async (event) => {
   }
 });
 
-// Manual entries. Credit / Debit share one popup ("Add Transaction"), Hold / Release another
-// look of the same popup; the button pressed picks the starting type.
-const ENTRY_MODES = {
-  transaction: { title: "Add Transaction", kinds: ["CR", "DR"], labels: ["Credit (CR)", "Debit (DR)"] },
-  hold: { title: "Manage Hold", kinds: ["HOLD", "RELEASE"], labels: ["Place on Hold", "Release Hold"] },
-};
-
+// Manual entries: one "Add Entry" popup; the user picks Credit, Debit, Place Hold or
+// Release Hold from four tiles, then enters the amount.
 function entryHint(kind) {
   if (!currentAccount) return "";
+  if (!kind) return "Choose a type above.";
   if (kind === "CR") return `Adds to the available balance (now ${formatINR(currentAccount.available)}).`;
   if (kind === "DR") return `At most the available balance: ${formatINR(currentAccount.available)}.`;
   if (kind === "HOLD") return `Moves money out of the available balance. At most ${formatINR(currentAccount.available)}.`;
   return `Moves money back to the available balance. At most ${formatINR(currentAccount.on_hold)} (on hold).`;
 }
 
-function openEntryDialog(kind) {
+function openEntryDialog() {
   if (!currentAccount) return;
-  const mode = ["CR", "DR"].includes(kind) ? ENTRY_MODES.transaction : ENTRY_MODES.hold;
   openDialog(entryDialog, (form) => {
-    $("entry-dialog-title").textContent = mode.title;
     $("entry-account").textContent = `Account: ${currentAccount.name}`;
-    const radios = form.querySelectorAll("[name=kind]");
-    radios.forEach((radio, i) => {
-      radio.value = mode.kinds[i];
-      radio.checked = mode.kinds[i] === kind;
-    });
-    $("kind-a-label").textContent = mode.labels[0];
-    $("kind-b-label").textContent = mode.labels[1];
-    $("entry-hint").textContent = entryHint(kind);
+    // Nothing on hold: Release Hold can't be used yet.
+    const release = form.querySelector("[name=kind][value=RELEASE]");
+    release.disabled = currentAccount.on_hold <= 0;
+    release.closest(".kind-tile").title = release.disabled ? "Nothing is on hold" : "";
+    $("entry-hint").textContent = entryHint(null);
   });
-  entryDialog.querySelector("[name=amount]").focus();
 }
 
-document.querySelectorAll("[data-entry]").forEach((button) =>
-  button.addEventListener("click", () => openEntryDialog(button.dataset.entry))
-);
+$("add-entry-btn").addEventListener("click", openEntryDialog);
 
 $("entry-form").addEventListener("change", (event) => {
   if (event.target.name === "kind") $("entry-hint").textContent = entryHint(event.target.value);
@@ -1743,7 +1731,13 @@ $("entry-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
   setError(form, "");
-  const kind = form.querySelector("[name=kind]:checked").value;
+  const picked = form.querySelector("[name=kind]:checked");
+  if (!picked) {
+    setError(form, "Choose Credit, Debit, Place Hold or Release Hold.");
+    form.querySelector("[name=kind]").focus();
+    return;
+  }
+  const kind = picked.value;
   const amount = parseAmount(form.amount.value);
   if (Number.isNaN(amount) || amount <= 0) {
     setError(form, "Enter a whole-number amount greater than 0.");

@@ -3278,50 +3278,68 @@ tfoot .num {
   color: color-mix(in srgb, var(--c) 75%, var(--text));
 }
 
-/* Credit / Debit (or Hold / Release) switch in the entry popup */
-.kind-switch {
+/* Add Entry popup: the four entry types as tiles (2 x 2), coloured like their badges. */
+.kind-tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  gap: 8px;
 }
 
-.kind-option {
+.kind-tile {
+  --c: var(--accent);
   position: relative;
   display: grid;
-  place-items: center;
-  min-height: 40px;
-  padding: 6px 10px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--muted);
-  border-radius: 9px;
+  gap: 2px;
+  padding: 12px;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   cursor: pointer;
-  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
 
-.kind-option input {
+.kind-tile.cr { --c: var(--ok); }
+.kind-tile.dr { --c: var(--danger); }
+.kind-tile.hold { --c: var(--savings); }
+.kind-tile.release { --c: var(--accent); }
+
+.kind-tile input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.kind-option:hover {
-  color: var(--text);
+.kind-tile strong {
+  font-size: 0.92rem;
+  color: color-mix(in srgb, var(--c) 75%, var(--text));
 }
 
-.kind-option:has(input:checked) {
-  color: #fff;
-  background: var(--primary-bg);
-  box-shadow: var(--shadow);
+.kind-tile span {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
 }
 
-.kind-option:has(input:focus-visible) {
+.kind-tile:hover {
+  border-color: color-mix(in srgb, var(--c) 50%, var(--border));
+}
+
+.kind-tile:has(input:checked) {
+  background: color-mix(in srgb, var(--c) 14%, var(--surface));
+  border-color: var(--c);
+  box-shadow: 0 0 0 1px var(--c);
+}
+
+.kind-tile:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.kind-tile:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Tablet and smaller: two balances per row. */
@@ -3388,15 +3406,10 @@ tfoot .num {
     font-size: 0.68rem;
   }
 
-  /* Four actions as a 2 x 2 grid of comfortable touch targets. */
-  .account-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-
+  /* Add Entry: full width, comfortable touch target. */
   .account-actions .btn {
+    flex: 1;
     min-height: 42px;
-    justify-content: center;
   }
 
   /* Transactions fit the width: the time goes under the date, nothing scrolls sideways. */
