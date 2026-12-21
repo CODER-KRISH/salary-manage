@@ -1747,14 +1747,11 @@ function renderAccounts() {
           }),
           el("span", { className: "entry-time", textContent: when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) })
         ),
+        // The other account of a transfer is shown in the entry's details (click the row).
         el(
           "td",
           {},
-          el("span", { className: "entry-badge " + type.className, textContent: type.label + (type.short !== type.label ? ` (${type.short})` : "") }),
-          // Transfers: which of the user's other accounts the money went to / came from.
-          type.prefix
-            ? el("span", { className: "entry-counterpart", textContent: `${type.prefix} ${entry.counterpart || "a deleted account"}` })
-            : ""
+          el("span", { className: "entry-badge " + type.className, textContent: type.label + (type.short !== type.label ? ` (${type.short})` : "") })
         ),
         el(
           "td",

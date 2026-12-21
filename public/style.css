@@ -3517,17 +3517,6 @@ body:not(.section-accounts) #accounts-drawer {
   color: var(--muted);
 }
 
-.entry-counterpart {
-  display: block;
-  margin-top: 3px;
-  max-width: 220px;
-  overflow: hidden;
-  font-size: 0.75rem;
-  color: var(--muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .kind-tile input {
   position: absolute;
   opacity: 0;
@@ -3746,9 +3735,5 @@ body:not(.section-accounts) #accounts-drawer {
   .entry-time {
     display: block;
     margin-left: 0;
-  }
-
-  .entry-counterpart {
-    max-width: 34vw;
   }
 }

@@ -242,7 +242,7 @@ There is no automated test suite yet. After starting the app, go through this ch
 16. Switch to the other account: its balances are untouched. Log in as another user: they don't see these accounts.
 17. **Transfer:** with only one account the **Transfer** tile is not shown. Add a second account, open
     **Add Entry** → **Transfer**, choose the **To Account** and an amount: the available balance moves from one
-    account to the other. The history shows "Transfer out / To …" on one and "Transfer in / From …" on the other.
+    account to the other. The history shows "Transfer out" on one and "Transfer in" on the other; click it to see the other account.
     A transfer above the available balance is refused. (Transfers are not counted in the CR / DR totals.)
 18. **Delete:** click a transaction: its details open. **Delete Entry** → **Yes, Delete** removes it and every
     balance (and each "Bal ₹…" line) is recalculated. Deleting a transfer from either account also removes the
