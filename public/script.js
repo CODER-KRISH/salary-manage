@@ -1990,7 +1990,9 @@ function openEntryDetail(entry, balance) {
 
   $("detail-badge").className = "entry-badge " + type.className;
   $("detail-badge").textContent = type.label + (type.short !== type.label ? ` (${type.short})` : "");
-  $("detail-amount").className = "detail-amount entry-amount " + type.className;
+  $("detail-type").className = "detail-type entry-amount " + type.className;
+  $("detail-type").textContent = type.label;
+  $("detail-amount").className ="detail-amount entry-amount " + type.className;
   $("detail-amount").textContent = type.sign + formatMoney(entry.amount);
 
   const rows = [

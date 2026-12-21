@@ -746,9 +746,17 @@
         <h2 id="detail-title" tabindex="-1">Entry Details</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
       </div>
+      <!-- Laptop: badge + amount in one card. Phone: a Type tile, then a full-width Amount tile. -->
       <div class="detail-hero">
-        <span class="entry-badge" id="detail-badge"></span>
-        <strong class="detail-amount" id="detail-amount"></strong>
+        <div class="detail-tile">
+          <span class="detail-label">Type</span>
+          <span class="entry-badge" id="detail-badge"></span>
+          <span class="detail-type" id="detail-type"></span>
+        </div>
+        <div class="detail-tile">
+          <span class="detail-label">Amount</span>
+          <strong class="detail-amount" id="detail-amount"></strong>
+        </div>
       </div>
       <dl class="profile-details entry-details" id="detail-list"></dl>
       <div class="notice detail-warning" id="detail-warning" hidden></div>

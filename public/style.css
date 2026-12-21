@@ -3488,6 +3488,16 @@ body:not(.section-accounts) #accounts-drawer {
   font-variant-numeric: tabular-nums;
 }
 
+/* Laptop: the tiles inside the hero are invisible wrappers; labels and plain type text are phone-only. */
+.detail-tile {
+  display: contents;
+}
+
+.detail-label,
+.detail-type {
+  display: none;
+}
+
 .entry-details {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
@@ -3748,5 +3758,52 @@ body:not(.section-accounts) #accounts-drawer {
   .entry-time {
     display: block;
     margin-left: 0;
+  }
+
+  /* Entry details: a Type tile (Credit / Debit / Transfer out ...), then a full-width Amount
+     tile, styled like the Account / Date tiles below them. */
+  .detail-hero {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .detail-tile {
+    display: block;
+    min-width: 0;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .detail-label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+
+  .detail-hero .entry-badge {
+    display: none;
+  }
+
+  .detail-type {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.95rem;
+  }
+
+  .detail-hero .detail-amount {
+    display: block;
+    margin-top: 4px;
+    font-size: 1.35rem;
+    overflow-wrap: anywhere;
   }
 }
