@@ -232,8 +232,8 @@ There is no automated test suite yet. After starting the app, go through this ch
     The search button at the top of the list filters accounts by name or balance. **My Plans** in the header
     (phones: the **Plans** tab) returns to your plans. On phones **Add Entry** is just a **+** button.
 14. Click **Add Entry**, pick a type tile and enter an amount:
-    **+ Credit (CR)** ₹10,000 → Available ₹10,000, Credits ₹10,000.
-    **− Debit (DR)** ₹2,000 → Available ₹8,000, Debits ₹2,000.
+    **+ Credit (CR)** ₹10,000 → Available ₹10,000, Total Credits ₹10,000.
+    **− Debit (DR)** ₹2,000 → Available ₹8,000, Total Debits ₹2,000.
     **Place Hold** ₹3,000 → Available ₹5,000, On hold ₹3,000. **Release Hold** ₹1,000 → Available ₹6,000, On hold ₹2,000.
     (Release Hold is greyed out while nothing is on hold.)
 15. Try a debit or hold above the available balance, a release above the amount on hold, or an amount of 0:

@@ -3320,6 +3320,11 @@ body:not(.section-accounts) #accounts-drawer {
 .balance-cr { --c: var(--accent); }
 .balance-dr { --c: var(--danger); }
 
+/* "On-Hold Amount" on laptops, "On Hold" on phones. */
+.balance-label .phone-label {
+  display: none;
+}
+
 .balance-label {
   font-size: 0.75rem;
   font-weight: 600;
@@ -3650,6 +3655,14 @@ body:not(.section-accounts) #accounts-drawer {
   .entry-time,
   .entry-balance {
     font-size: 0.7rem;
+  }
+
+  .balance-label .desktop-label {
+    display: none;
+  }
+
+  .balance-label .phone-label {
+    display: inline;
   }
 
   .entry-time {
