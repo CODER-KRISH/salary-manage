@@ -16,8 +16,8 @@ Each user logs in with a username and password and only sees their own plans, wh
 - Avatar menu (top right). Laptop: Profile, White / Dark Mode, Log Out.
   Phones: Profile, Create Plan, Add Account, White / Dark Mode, Log Out.
   Name, username, password and recovery code are changed on the Profile page
-- Bank accounts: several accounts per user, each with its Available Balance, On-Hold Amount, total Credits (CR)
-  and total Debits (DR). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
+- Bank accounts: several accounts per user, each with its Available Balance, On-Hold Amount, total Credits (CR + transfers in)
+  and total Debits (DR + transfers out). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
   A debit or hold can't make the available balance negative, and a release can't exceed the amount on hold.
   Amounts can have paise (up to 2 decimals, e.g. ₹6,700.89) and every bank amount is shown with 2 decimals
   With two or more accounts, **Add Entry** also offers **Transfer** between your own accounts
@@ -244,7 +244,7 @@ There is no automated test suite yet. After starting the app, go through this ch
 17. **Transfer:** with only one account the **Transfer** tile is not shown. Add a second account, open
     **Add Entry** → **Transfer**, choose the **To Account** and an amount: the available balance moves from one
     account to the other. The history shows "Transfer out" on one and "Transfer in" on the other; click it to see the other account.
-    A transfer above the available balance is refused. (Transfers are not counted in the CR / DR totals.)
+    A transfer above the available balance is refused. (A transfer in adds to Total Credits; a transfer out adds to Total Debits.)
 18. **Delete:** click a transaction: its details open. **Delete Entry** → **Yes, Delete** removes it and every
     balance (and each "Bal ₹…" line) is recalculated. Deleting a transfer from either account also removes the
     other half from the other account. A delete that would push a balance below ₹0 at any point (e.g. the credit
