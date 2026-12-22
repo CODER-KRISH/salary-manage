@@ -2723,6 +2723,16 @@ tfoot .num {
     border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   }
 
+  /* The Recovery Code action tile covers it on phones: no separate recovery detail tile. */
+  .profile-details .pd-recovery-tile {
+    display: none;
+  }
+
+  /* Recovery Code dialog on phones: no Cancel button (the ✕ closes it). */
+  #recovery-dialog .recovery-cancel {
+    display: none;
+  }
+
   .profile-head .card-back {
     top: 14px;
     left: 14px;
