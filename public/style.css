@@ -3546,7 +3546,7 @@ body:not(.section-accounts) #accounts-drawer {
   color: var(--muted);
 }
 
-/* Checkbox column, only while a filter is on. The whole cell ticks the box. */
+/* Checkbox column, only after Delete is clicked on a filtered list. The whole cell ticks the box. */
 .entries-table .select-cell {
   width: 38px;
   padding: 0;
@@ -3669,35 +3669,26 @@ body:not(.section-accounts) #accounts-drawer {
   color: var(--accent);
 }
 
-.date-field-btn small,
-.date-field-btn strong {
-  display: block;
-  line-height: 1.35;
-}
-
-.date-field-btn small {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.date-field-btn strong {
+.date-field-btn span {
   font-size: 0.85rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.date-field-btn strong.unset {
+/* "From" / "To" stand in until a date is picked. */
+.date-field-btn span.unset {
   font-weight: 500;
   color: var(--muted);
 }
 
 .date-field-clear {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 50%;
+  right: 6px;
   width: 24px;
   height: 24px;
+  margin-top: -12px;
   padding: 0;
   font-size: 0.7rem;
   color: var(--muted);
@@ -4275,7 +4266,8 @@ body:not(.section-accounts) #accounts-drawer {
 
   /* Filter popup: one column, tighter, so it fits a phone screen. */
   .filter-modal {
-    padding: 16px 16px 0;
+    max-height: calc(100dvh - 16px);
+    padding: 14px 16px 0;
   }
 
   .filter-modal .stack {
@@ -4315,6 +4307,59 @@ body:not(.section-accounts) #accounts-drawer {
   .entries-table .select-cell {
     width: 32px;
     padding: 0;
+  }
+
+  /* Short phones (or the browser's bars on screen): tighter still, so nothing has to scroll. */
+  @media (max-height: 700px) {
+    .filter-modal .stack {
+      gap: 6px;
+    }
+
+    .filter-body,
+    .filter-side {
+      gap: 8px;
+    }
+
+    .filter-label {
+      display: none;
+    }
+
+    .filter-chip {
+      padding: 3px 10px;
+    }
+
+    .date-fields {
+      margin-bottom: 8px;
+    }
+
+    .date-field-btn {
+      padding: 6px 10px;
+    }
+
+    .calendar {
+      padding: 4px 8px;
+    }
+
+    .cal-head {
+      margin-bottom: 0;
+    }
+
+    .cal-week span {
+      padding: 1px 0;
+    }
+
+    .cal-days {
+      grid-template-rows: repeat(6, 28px);
+      row-gap: 1px;
+    }
+
+    .filter-actions {
+      padding: 8px 0;
+    }
+
+    .filter-actions .btn {
+      padding-block: 8px;
+    }
   }
 
   /* Entry details: a Type tile (Credit / Debit / Transfer out ...), then a full-width Amount

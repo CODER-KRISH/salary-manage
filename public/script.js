@@ -1833,11 +1833,9 @@ function renderAccounts() {
           el("span", { className: "entry-balance", textContent: `Bal ${formatMoney(balanceAfter.get(entry.id))}` })
         )
       );
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-label", `${type.label} ${formatMoney(entry.amount)}: show details`);
     if (filtering) row.prepend(entrySelectCell(entry, row));
-    else {
-      row.setAttribute("role", "button");
-      row.setAttribute("aria-label", `${type.label} ${formatMoney(entry.amount)}: show details`);
-    }
     body.append(row);
   });
   $("entries-table").hidden = !visible.length;
@@ -2040,11 +2038,15 @@ async function submitTransfer(form, amount) {
 // ---------- Filter transactions ----------
 // Works on the entries already loaded. Dates are local "yyyy-mm-dd" days, like the ones shown in
 // the table; either end can be left open. No kinds ticked = every type.
-// Deleting several entries at once is only offered while a filter is on.
+// Credit includes transfers in and Debit includes transfers out, like the account's totals.
+// Deleting several entries at once is only offered while a filter is on: the first click on
+// Delete shows the checkboxes (deleteMode), the next one deletes what is ticked.
+const FILTER_KIND = { TR_IN: "CR", TR_OUT: "DR" };
 const emptyFilter = () => ({ from: null, to: null, kinds: [] });
 let entryFilter = emptyFilter();
 let filterAccountId = null;          // the filter belongs to this account
 const selectedEntryIds = new Set();  // entries ticked for deletion
+let deleteMode = false;              // checkboxes are on screen
 
 const isoDay = (date) =>
   [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
@@ -2055,12 +2057,12 @@ const filterActive = () => filterSet(entryFilter);
 function matchesFilter(entry, filter) {
   const day = isoDay(new Date(entry.created_at));
   return (!filter.from || day >= filter.from) && (!filter.to || day <= filter.to) &&
-    (!filter.kinds.length || filter.kinds.includes(entry.kind));
+    (!filter.kinds.length || filter.kinds.includes(FILTER_KIND[entry.kind] || entry.kind));
 }
 
 function clearEntryFilter() {
   entryFilter = emptyFilter();
-  selectedEntryIds.clear();
+  setDeleteMode(false);
 }
 
 // Another account was opened: start without a filter or ticked entries.
@@ -2071,7 +2073,7 @@ function resetFilterForAccount(accountId) {
 
 function applyFilter(filter) {
   entryFilter = filter;
-  selectedEntryIds.clear();
+  setDeleteMode(false);
   $("entries-scroll").scrollTop = 0;
   renderAccounts();
 }
@@ -2151,8 +2153,10 @@ const monthOf = (iso) => {
 function renderFilterDialog() {
   ["from", "to"].forEach((end) => {
     const text = $(`filter-${end}-text`);
-    text.textContent = draft[end] ? showDay(draft[end]) : "Any Date";
+    const name = end === "from" ? "From" : "To"; // the placeholder until a date is picked
+    text.textContent = draft[end] ? showDay(draft[end]) : name;
     text.classList.toggle("unset", !draft[end]);
+    $(`filter-${end}`).setAttribute("aria-label", `${name}: ${draft[end] ? showDay(draft[end]) : "any date"}`);
     $(`filter-${end}`).setAttribute("aria-pressed", String(pickingEnd === end));
     $(`filter-${end}-clear`).hidden = !draft[end];
   });
@@ -2346,6 +2350,11 @@ $("filter-form").addEventListener("submit", (event) => {
 });
 
 // ---------- Select and delete filtered transactions ----------
+function setDeleteMode(on) {
+  deleteMode = on;
+  selectedEntryIds.clear();
+}
+
 function entrySelectCell(entry, row) {
   const box = el("input", { type: "checkbox", className: "plan-check", checked: selectedEntryIds.has(entry.id) });
   box.setAttribute("aria-label", `Select ${ENTRY_TYPES[entry.kind].label} ${formatMoney(entry.amount)}, ${showDay(isoDay(new Date(entry.created_at)))}`);
@@ -2365,13 +2374,19 @@ function updateEntrySelection() {
     const on = selectedEntryIds.has(Number(row.dataset.entryId));
     row.classList.toggle("checked", on);
     row.querySelector(".plan-check").checked = on;
+    row.querySelector(".select-cell").hidden = !deleteMode;
   });
   const count = selectedEntryIds.size;
-  $("entries-select-head").hidden = !filterActive();
+  $("entries-select-head").hidden = !deleteMode;
   $("entries-select-all").checked = count > 0 && count === rows.length;
   $("entries-select-all").indeterminate = count > 0 && count < rows.length;
-  $("entries-delete-btn").hidden = count === 0;
-  $("entries-delete-label").textContent = `Delete (${count})`;
+  const button = $("entries-delete-btn");
+  button.hidden = !filterActive() || !rows.length;
+  button.classList.toggle("btn-danger", deleteMode); // solid red while choosing
+  button.classList.toggle("btn-danger-ghost", !deleteMode);
+  button.setAttribute("aria-pressed", String(deleteMode));
+  button.title = !deleteMode ? "Choose Transactions to Delete" : count ? "Delete the Ticked Transactions" : "Hide Checkboxes";
+  $("entries-delete-label").textContent = count ? `Delete (${count})` : "Delete";
 }
 
 $("entries-select-all").addEventListener("change", (event) => {
@@ -2386,8 +2401,14 @@ const bulkEntriesDialog = $("bulk-entries-dialog");
 const selectedEntries = () => currentAccount.entries.filter((entry) => selectedEntryIds.has(entry.id));
 
 $("entries-delete-btn").addEventListener("click", () => {
+  if (!filterActive()) return;
   const picked = selectedEntries();
-  if (!filterActive() || !picked.length) return;
+  // First click: show the checkboxes. Clicked again with nothing ticked: hide them.
+  if (!deleteMode || !picked.length) {
+    setDeleteMode(!deleteMode);
+    updateEntrySelection();
+    return;
+  }
   setError($("bulk-entries-form"), "");
   $("bulk-entries-title").textContent = picked.length === 1 ? "Delete 1 Transaction?" : `Delete ${picked.length} Transactions?`;
   $("bulk-entries-summary").replaceChildren(
@@ -2418,7 +2439,8 @@ $("bulk-entries-form").addEventListener("submit", async (event) => {
       api(`/api/accounts/${currentAccount.id}/entries/delete`, { method: "POST", body: JSON.stringify({ ids }) })
     );
     bulkEntriesDialog.close();
-    selectedEntryIds.clear();
+    setDeleteMode(false);
+    updateEntrySelection();
     await loadAccounts(currentAccount.id);
     toast(ids.length === 1 ? "Transaction deleted." : `Deleted ${ids.length} transactions.`);
   } catch (err) {
