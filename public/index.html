@@ -451,7 +451,7 @@
 
           <h2>Split</h2>
           <div class="rows-head" aria-hidden="true">
-            <span>Purpose</span><span>Category</span><span>Bank</span><span>Amount</span><span></span>
+            <span></span><span>Purpose</span><span>Category</span><span>Bank</span><span>Amount</span><span></span>
           </div>
           <div id="editor-rows" class="rows"></div>
           <button type="button" class="btn btn-outline btn-sm" id="add-row-btn">+ Add Line</button>
@@ -774,6 +774,9 @@
 
   <template id="row-template">
     <div class="row">
+      <button type="button" class="drag-handle" aria-label="Move Line: drag, or press the up and down arrow keys" title="Hold and Drag to Reorder">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="19" r="1.7"/></svg>
+      </button>
       <input name="purpose" placeholder="Purpose" maxlength="100" aria-label="Purpose" required>
       <select name="category" aria-label="Category"></select>
       <input name="bank" placeholder="Bank / Cash" maxlength="100" aria-label="Bank">
