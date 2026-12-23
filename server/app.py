@@ -1,4 +1,4 @@
-"""Salary Manager API + static site server.
+"""Income Manager API + static site server.
 
 Run from the project root:  .venv/Scripts/python server/app.py
 """

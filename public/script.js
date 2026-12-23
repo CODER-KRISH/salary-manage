@@ -1448,11 +1448,11 @@ function fillCodeBox(container, code, username) {
   };
   container.querySelector("[data-download]").onclick = () => {
     const text =
-      `Salary Manager - recovery code\n\nUsername: ${username}\nRecovery code: ${code}\n\n` +
+      `Income Manager - recovery code\n\nUsername: ${username}\nRecovery code: ${code}\n\n` +
       "Keep this file safe. Use it on the login page under \"Forgot password?\" to set a new password.\n";
     const link = el("a", {
       href: URL.createObjectURL(new Blob([text], { type: "text/plain" })),
-      download: "salary-manager-recovery-code.txt",
+      download: "income-manager-recovery-code.txt",
     });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);

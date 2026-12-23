@@ -1,4 +1,4 @@
--- Salary Manager schema. Safe to run repeatedly (applied on server start).
+-- Income Manager schema. Safe to run repeatedly (applied on server start).
 
 CREATE TABLE IF NOT EXISTS users (
   id            SERIAL PRIMARY KEY,

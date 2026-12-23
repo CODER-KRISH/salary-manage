@@ -1,4 +1,4 @@
-# Salary Manager
+# Income Manager
 
 **Live app:** https://salary-manager-k9nu.onrender.com/
 

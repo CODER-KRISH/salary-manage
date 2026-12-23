@@ -3137,7 +3137,7 @@ tfoot .num {
    Only theme variables are used, so everything works in Light and Dark Mode.
    ========================================================================== */
 
-/* Header: [₹ Salary Manager] [Bank Accounts] ...... @username ...... [avatar] */
+/* Header: [₹ Income Manager] [Bank Accounts] ...... @username ...... [avatar] */
 .topnav {
   display: flex;
   align-items: center;
