@@ -400,13 +400,28 @@
                   <strong class="balance-value" id="bal-dr"></strong>
                 </div>
               </div>
-              <h2 class="entries-title">Transactions</h2>
+              <!-- [Transactions] ......... [Delete (n)] [Filter]; the filters in use sit on a line below -->
+              <div class="entries-head">
+                <h2 class="entries-title">Transactions</h2>
+                <button type="button" class="btn btn-danger-ghost btn-sm" id="entries-delete-btn" hidden>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+                  <span id="entries-delete-label"></span>
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" id="entries-filter-btn" aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z"/></svg>
+                  <span>Filter</span>
+                </button>
+              </div>
+              <div class="active-filters" id="active-filters" hidden></div>
             </div>
             <!-- The only part that scrolls; the column names stick to its top. -->
             <div class="entries-scroll" id="entries-scroll">
               <table class="entries-table" id="entries-table">
                 <thead>
-                  <tr><th>Date</th><th>Type</th><th class="num">Amount</th></tr>
+                  <tr>
+                    <th class="select-cell" id="entries-select-head" hidden><label><input type="checkbox" class="plan-check" id="entries-select-all" aria-label="Select All Filtered Transactions"></label></th>
+                    <th>Date</th><th>Type</th><th class="num">Amount</th>
+                  </tr>
                 </thead>
                 <tbody id="entries-body"></tbody>
               </table>
@@ -768,6 +783,91 @@
       <div class="actions detail-actions">
         <button type="button" class="btn btn-ghost" data-close>Close</button>
         <button type="submit" class="btn btn-danger-ghost" id="detail-delete">Delete Entry</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Filter transactions: period (quick picks or the From / To calendar) and entry types -->
+  <dialog id="filter-dialog" class="modal filter-modal" aria-labelledby="filter-title">
+    <form id="filter-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="filter-title" tabindex="-1">Filter Transactions</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <div class="filter-body">
+        <div class="filter-side">
+          <div role="group" aria-labelledby="filter-period-label">
+            <p class="filter-label" id="filter-period-label">Period</p>
+            <div class="filter-chips" id="filter-presets">
+              <button type="button" class="filter-chip" data-preset="today" aria-pressed="false">Today</button>
+              <button type="button" class="filter-chip" data-preset="week" aria-pressed="false">Last 7 Days</button>
+              <button type="button" class="filter-chip" data-preset="month" aria-pressed="false">This Month</button>
+              <button type="button" class="filter-chip" data-preset="last-month" aria-pressed="false">Last Month</button>
+              <button type="button" class="filter-chip" data-preset="year" aria-pressed="false">This Year</button>
+            </div>
+          </div>
+          <div role="group" aria-labelledby="filter-type-label">
+            <p class="filter-label" id="filter-type-label">Type</p>
+            <div class="filter-chips" id="filter-kinds">
+              <button type="button" class="filter-chip cr" data-kind="CR" aria-pressed="false">Credit</button>
+              <button type="button" class="filter-chip dr" data-kind="DR" aria-pressed="false">Debit</button>
+              <button type="button" class="filter-chip hold" data-kind="HOLD" aria-pressed="false">Hold</button>
+              <button type="button" class="filter-chip release" data-kind="RELEASE" aria-pressed="false">Release</button>
+              <button type="button" class="filter-chip dr" data-kind="TR_OUT" aria-pressed="false">Transfer out</button>
+              <button type="button" class="filter-chip cr" data-kind="TR_IN" aria-pressed="false">Transfer in</button>
+            </div>
+          </div>
+        </div>
+        <div class="filter-dates">
+          <div class="date-fields">
+            <div class="date-field" data-field="from">
+              <button type="button" class="date-field-btn" id="filter-from" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                <span><small>From</small><strong id="filter-from-text"></strong></span>
+              </button>
+              <button type="button" class="date-field-clear" id="filter-from-clear" aria-label="Clear From Date" title="Clear" hidden>✕</button>
+            </div>
+            <div class="date-field" data-field="to">
+              <button type="button" class="date-field-btn" id="filter-to" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                <span><small>To</small><strong id="filter-to-text"></strong></span>
+              </button>
+              <button type="button" class="date-field-clear" id="filter-to-clear" aria-label="Clear To Date" title="Clear" hidden>✕</button>
+            </div>
+          </div>
+          <div class="calendar">
+            <div class="cal-head">
+              <button type="button" class="cal-nav" id="cal-prev-year" aria-label="Previous Year" title="Previous Year"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></svg></button>
+              <button type="button" class="cal-nav" id="cal-prev" aria-label="Previous Month" title="Previous Month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <strong id="cal-title" aria-live="polite"></strong>
+              <button type="button" class="cal-nav" id="cal-next" aria-label="Next Month" title="Next Month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+              <button type="button" class="cal-nav" id="cal-next-year" aria-label="Next Year" title="Next Year"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
+            </div>
+            <div class="cal-week" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+            <div class="cal-days" id="cal-days" role="group" aria-labelledby="cal-title"></div>
+          </div>
+        </div>
+      </div>
+      <div class="actions filter-actions">
+        <button type="button" class="btn btn-ghost" id="filter-reset">Clear</button>
+        <button type="submit" class="btn btn-primary" id="filter-apply">Show Transactions</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete the ticked transactions: what will go, then the final Delete -->
+  <dialog id="bulk-entries-dialog" class="modal" aria-labelledby="bulk-entries-title">
+    <form id="bulk-entries-form" class="stack" autocomplete="off">
+      <div class="modal-head">
+        <h2 id="bulk-entries-title" tabindex="-1"></h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+      </div>
+      <ul class="bulk-summary" id="bulk-entries-summary"></ul>
+      <div class="notice detail-warning" id="bulk-entries-warning"></div>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-danger">Yes, Delete</button>
       </div>
     </form>
   </dialog>

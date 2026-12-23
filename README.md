@@ -22,6 +22,9 @@ Each user logs in with a username and password and only sees their own plans, wh
   Amounts can have paise (up to 2 decimals, e.g. ₹6,700.89) and every bank amount is shown with 2 decimals
   With two or more accounts, **Add Entry** also offers **Transfer** between your own accounts
   Click any transaction to see its details and **Delete Entry**; deleting a transfer removes it from both accounts
+  **Filter** transactions by period (quick picks, or From / To on a calendar) and by type. While a filter is on, every
+  transaction has a checkbox: tick some (or all, in the table header) and click **Delete** to remove them in one go.
+  It is all or nothing: if any balance would go below ₹0 at some point, nothing is deleted
   Desktop: **Plans** / **Accounts** links in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
 - Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
 - Compact phone layout: plans shown as salary chips, plan date next to the plan name

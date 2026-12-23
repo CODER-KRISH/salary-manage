@@ -423,6 +423,7 @@ async function logOut() {
   currentPlan = null;
   accounts = [];
   currentAccount = null;
+  clearEntryFilter();
   accountsLoaded = false;
   accountsLoadId++; // drop any account load still in flight for the old login
   showAuthForm("login");
@@ -1318,7 +1319,7 @@ async function verifyPasswordCode() {
 
 $("pw-verify-btn").addEventListener("click", verifyPasswordCode);
 
-[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog, revealDialog, $("account-dialog"), $("entry-dialog"), $("detail-dialog")].forEach((dialog) => {
+[nameDialog, recoveryDialog, forgotDialog, usernameDialog, passwordDialog, revealDialog, $("account-dialog"), $("entry-dialog"), $("detail-dialog"), $("filter-dialog"), $("bulk-entries-dialog")].forEach((dialog) => {
   dialog.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
   // Clicking the dimmed backdrop (outside the box) closes the popup.
   dialog.addEventListener("click", (event) => {
@@ -1785,7 +1786,13 @@ function renderAccounts() {
 
   const body = $("entries-body");
   body.replaceChildren();
-  acc.entries.forEach((entry, index) => {
+  resetFilterForAccount(acc.id);
+  const filtering = filterActive();
+  const visible = acc.entries.filter((entry) => matchesFilter(entry, entryFilter));
+  // Only entries on screen can stay ticked, so nothing hidden is ever deleted.
+  const visibleIds = new Set(visible.map((entry) => entry.id));
+  selectedEntryIds.forEach((id) => visibleIds.has(id) || selectedEntryIds.delete(id));
+  visible.forEach((entry, index) => {
     const type = ENTRY_TYPES[entry.kind];
     const when = new Date(entry.created_at);
     const row = el(
@@ -1797,6 +1804,7 @@ function renderAccounts() {
           title: "Show details",
           onclick: () => openEntryDetail(entry, balanceAfter.get(entry.id)),
           onkeydown: (event) => {
+            if (event.target !== row) return; // Space on the row's checkbox only ticks it
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               openEntryDetail(entry, balanceAfter.get(entry.id));
@@ -1825,12 +1833,20 @@ function renderAccounts() {
           el("span", { className: "entry-balance", textContent: `Bal ${formatMoney(balanceAfter.get(entry.id))}` })
         )
       );
-    row.setAttribute("role", "button");
-    row.setAttribute("aria-label", `${type.label} ${formatMoney(entry.amount)}: show details`);
+    if (filtering) row.prepend(entrySelectCell(entry, row));
+    else {
+      row.setAttribute("role", "button");
+      row.setAttribute("aria-label", `${type.label} ${formatMoney(entry.amount)}: show details`);
+    }
     body.append(row);
   });
-  $("entries-table").hidden = !acc.entries.length;
-  $("entries-empty").hidden = acc.entries.length > 0;
+  $("entries-table").hidden = !visible.length;
+  $("entries-empty").hidden = visible.length > 0;
+  $("entries-empty").textContent = acc.entries.length
+    ? "No transactions match these filters."
+    : "No transactions yet. Click Add Entry to record a credit.";
+  renderActiveFilters(visible.length);
+  updateEntrySelection();
 }
 
 // Add account
@@ -2020,6 +2036,395 @@ async function submitTransfer(form, amount) {
     setError(form, err.message);
   }
 }
+
+// ---------- Filter transactions ----------
+// Works on the entries already loaded. Dates are local "yyyy-mm-dd" days, like the ones shown in
+// the table; either end can be left open. No kinds ticked = every type.
+// Deleting several entries at once is only offered while a filter is on.
+const emptyFilter = () => ({ from: null, to: null, kinds: [] });
+let entryFilter = emptyFilter();
+let filterAccountId = null;          // the filter belongs to this account
+const selectedEntryIds = new Set();  // entries ticked for deletion
+
+const isoDay = (date) =>
+  [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+const showDay = (iso) => iso.split("-").reverse().join("-"); // dd-mm-yyyy
+const filterSet = (filter) => Boolean(filter.from || filter.to || filter.kinds.length);
+const filterActive = () => filterSet(entryFilter);
+
+function matchesFilter(entry, filter) {
+  const day = isoDay(new Date(entry.created_at));
+  return (!filter.from || day >= filter.from) && (!filter.to || day <= filter.to) &&
+    (!filter.kinds.length || filter.kinds.includes(entry.kind));
+}
+
+function clearEntryFilter() {
+  entryFilter = emptyFilter();
+  selectedEntryIds.clear();
+}
+
+// Another account was opened: start without a filter or ticked entries.
+function resetFilterForAccount(accountId) {
+  if (filterAccountId !== accountId) clearEntryFilter();
+  filterAccountId = accountId;
+}
+
+function applyFilter(filter) {
+  entryFilter = filter;
+  selectedEntryIds.clear();
+  $("entries-scroll").scrollTop = 0;
+  renderAccounts();
+}
+
+function periodText({ from, to }) {
+  if (from && to) return from === to ? showDay(from) : `${showDay(from)} to ${showDay(to)}`;
+  return from ? `From ${showDay(from)}` : `Until ${showDay(to)}`;
+}
+
+// Line under "Transactions": one removable chip per filter, the number of matches, Clear All.
+function renderActiveFilters(shown) {
+  const on = filterActive();
+  const button = $("entries-filter-btn");
+  button.hidden = !currentAccount.entries.length && !on;
+  button.classList.toggle("on", on);
+  const box = $("active-filters");
+  box.hidden = !on;
+  box.replaceChildren();
+  if (!on) return;
+  const chip = (text, filter) => {
+    const node = el("button", {
+      type: "button",
+      className: "active-filter",
+      title: "Remove Filter",
+      onclick: () => {
+        applyFilter(filter);
+        button.focus({ preventScroll: true }); // the chip is gone
+      },
+    }, text, el("span", { textContent: "✕" }));
+    node.setAttribute("aria-label", `Remove filter: ${text}`);
+    box.append(node);
+  };
+  if (entryFilter.from || entryFilter.to) chip(periodText(entryFilter), { ...entryFilter, from: null, to: null });
+  entryFilter.kinds.forEach((kind) =>
+    chip(ENTRY_TYPES[kind].label, { ...entryFilter, kinds: entryFilter.kinds.filter((k) => k !== kind) })
+  );
+  box.append(
+    el("span", { className: "active-filters-count", textContent: `${shown} of ${currentAccount.entries.length}` }),
+    el("button", {
+      type: "button",
+      className: "link-btn",
+      textContent: "Clear All",
+      onclick: () => {
+        applyFilter(emptyFilter());
+        button.focus({ preventScroll: true });
+      },
+    })
+  );
+}
+
+// ---------- Filter popup ----------
+const filterDialog = $("filter-dialog");
+let draft = emptyFilter();  // what is picked in the popup, until Show is clicked
+let pickingEnd = "from";    // the date the next click on the calendar sets
+let calMonth = new Date();  // first day of the month on screen
+let calFocus = null;        // the day arrow keys start from
+let entryDays = new Set();  // days with transactions: a dot in the calendar
+
+function presetRange(name) {
+  const now = new Date();
+  const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
+  const [from, to] = {
+    today: [now, now],
+    week: [new Date(y, m, d - 6), now],
+    month: [new Date(y, m, 1), now],
+    "last-month": [new Date(y, m - 1, 1), new Date(y, m, 0)],
+    year: [new Date(y, 0, 1), now],
+  }[name];
+  return { from: isoDay(from), to: isoDay(to) };
+}
+
+const monthOf = (iso) => {
+  const [y, m] = iso.split("-").map(Number);
+  return new Date(y, m - 1, 1);
+};
+
+function renderFilterDialog() {
+  ["from", "to"].forEach((end) => {
+    const text = $(`filter-${end}-text`);
+    text.textContent = draft[end] ? showDay(draft[end]) : "Any Date";
+    text.classList.toggle("unset", !draft[end]);
+    $(`filter-${end}`).setAttribute("aria-pressed", String(pickingEnd === end));
+    $(`filter-${end}-clear`).hidden = !draft[end];
+  });
+  $("filter-presets").querySelectorAll("button").forEach((btn) => {
+    const range = presetRange(btn.dataset.preset);
+    btn.setAttribute("aria-pressed", String(range.from === draft.from && range.to === draft.to));
+  });
+  $("filter-kinds").querySelectorAll("button").forEach((btn) =>
+    btn.setAttribute("aria-pressed", String(draft.kinds.includes(btn.dataset.kind)))
+  );
+  const count = currentAccount.entries.filter((entry) => matchesFilter(entry, draft)).length;
+  $("filter-apply").textContent = filterSet(draft)
+    ? `Show ${count} Transaction${count === 1 ? "" : "s"}`
+    : "Show All Transactions";
+  $("filter-reset").disabled = !filterSet(draft);
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const [y, m] = [calMonth.getFullYear(), calMonth.getMonth()];
+  const today = todayISO();
+  const thisMonth = monthOf(today);
+  $("cal-title").textContent = calMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  $("cal-next").disabled = calMonth >= thisMonth; // entries are never in the future
+  $("cal-next-year").disabled = calMonth >= thisMonth;
+  const count = new Date(y, m + 1, 0).getDate();
+  const days = Array.from({ length: count }, (_, i) => isoDay(new Date(y, m, i + 1)));
+  // One day can be reached with Tab; the arrow keys move from there.
+  const tabStop = [calFocus, draft[pickingEnd], today].find((day) => days.includes(day)) || days[0];
+  $("cal-days").replaceChildren(
+    ...days.map((day, i) => {
+      const button = el("button", {
+        type: "button",
+        className: "cal-day" + (day === today ? " today" : "") + (entryDays.has(day) ? " has-entries" : ""),
+        textContent: i + 1,
+        disabled: day > today,
+        tabIndex: day === tabStop ? 0 : -1,
+      });
+      button.dataset.day = day;
+      const long = new Date(y, m, i + 1).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      button.setAttribute("aria-label", long + (entryDays.has(day) ? ", has transactions" : ""));
+      button.setAttribute("aria-pressed", String(day === draft.from || day === draft.to));
+      if (day === today) button.setAttribute("aria-current", "date");
+      if (i === 0) button.style.gridColumnStart = ((new Date(y, m, 1).getDay() + 6) % 7) + 1; // Monday first
+      return button;
+    })
+  );
+  paintRange();
+}
+
+// Colour the chosen range. While the To date is being picked, `hover` previews it.
+function paintRange(hover = null) {
+  const from = draft.from;
+  const to = pickingEnd === "to" && from && !draft.to && hover >= from ? hover : draft.to;
+  $("cal-days").querySelectorAll(".cal-day").forEach((btn) => {
+    const day = btn.dataset.day;
+    btn.classList.toggle("range-start", day === from || (!from && day === to));
+    btn.classList.toggle("range-end", day === to || (!to && day === from));
+    btn.classList.toggle("in-range", Boolean(from && to && day > from && day < to));
+  });
+}
+
+function pickDay(day) {
+  if (pickingEnd === "from") {
+    draft.from = day;
+    if (draft.to && draft.to < day) draft.to = null;
+    pickingEnd = "to";
+  } else if (draft.from && day < draft.from) {
+    draft.from = day; // before the start: take it as a new start
+    draft.to = null;
+  } else {
+    draft.to = day;
+    pickingEnd = "from";
+  }
+  calFocus = day;
+  renderFilterDialog();
+  focusDay(day);
+}
+
+function focusDay(day) {
+  const button = $("cal-days").querySelector(`[data-day="${day}"]`);
+  if (button) button.focus();
+}
+
+function openFilterDialog() {
+  if (!currentAccount) return;
+  draft = { ...entryFilter, kinds: [...entryFilter.kinds] };
+  pickingEnd = "from";
+  calFocus = null;
+  calMonth = monthOf(draft.to || draft.from || todayISO());
+  entryDays = new Set(currentAccount.entries.map((entry) => isoDay(new Date(entry.created_at))));
+  renderFilterDialog();
+  filterDialog.showModal();
+  $("filter-title").focus();
+}
+
+$("entries-filter-btn").addEventListener("click", openFilterDialog);
+
+$("filter-presets").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-preset]");
+  if (!button) return;
+  const on = button.getAttribute("aria-pressed") === "true"; // second click takes it off again
+  Object.assign(draft, on ? { from: null, to: null } : presetRange(button.dataset.preset));
+  pickingEnd = "from";
+  calFocus = null;
+  if (draft.to) calMonth = monthOf(draft.to);
+  renderFilterDialog();
+});
+
+$("filter-kinds").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-kind]");
+  if (!button) return;
+  const kind = button.dataset.kind;
+  draft.kinds = draft.kinds.includes(kind) ? draft.kinds.filter((k) => k !== kind) : [...draft.kinds, kind];
+  renderFilterDialog();
+});
+
+["from", "to"].forEach((end) => {
+  $(`filter-${end}`).addEventListener("click", () => {
+    pickingEnd = end;
+    calFocus = null;
+    if (draft[end]) calMonth = monthOf(draft[end]);
+    renderFilterDialog();
+  });
+  $(`filter-${end}-clear`).addEventListener("click", () => {
+    draft[end] = null;
+    pickingEnd = end;
+    renderFilterDialog();
+    $(`filter-${end}`).focus();
+  });
+});
+
+function turnCalendar(months) {
+  const target = new Date(calMonth.getFullYear(), calMonth.getMonth() + months, 1);
+  const last = monthOf(todayISO());
+  calMonth = target > last ? last : target;
+  calFocus = null;
+  renderCalendar();
+}
+
+$("cal-prev").addEventListener("click", () => turnCalendar(-1));
+$("cal-next").addEventListener("click", () => turnCalendar(1));
+$("cal-prev-year").addEventListener("click", () => turnCalendar(-12));
+$("cal-next-year").addEventListener("click", () => turnCalendar(12));
+
+$("cal-days").addEventListener("click", (event) => {
+  const button = event.target.closest(".cal-day");
+  if (button) pickDay(button.dataset.day);
+});
+$("cal-days").addEventListener("pointerover", (event) => {
+  const button = event.target.closest(".cal-day");
+  if (button && !button.disabled && event.pointerType === "mouse") paintRange(button.dataset.day);
+});
+$("cal-days").addEventListener("pointerleave", () => paintRange());
+$("cal-days").addEventListener("keydown", (event) => {
+  const button = event.target.closest(".cal-day");
+  if (!button) return;
+  const [y, m, d] = button.dataset.day.split("-").map(Number);
+  const lastDay = (month) => new Date(y, month, 0).getDate(); // month: 1 = January
+  const target = {
+    ArrowLeft: () => new Date(y, m - 1, d - 1),
+    ArrowRight: () => new Date(y, m - 1, d + 1),
+    ArrowUp: () => new Date(y, m - 1, d - 7),
+    ArrowDown: () => new Date(y, m - 1, d + 7),
+    Home: () => new Date(y, m - 1, 1),
+    End: () => new Date(y, m, 0),
+    PageUp: () => new Date(y, m - 2, Math.min(d, lastDay(m - 1))),
+    PageDown: () => new Date(y, m, Math.min(d, lastDay(m + 1))),
+  }[event.key];
+  if (!target) return;
+  event.preventDefault();
+  const day = isoDay(target());
+  calFocus = day > todayISO() ? todayISO() : day;
+  calMonth = monthOf(calFocus);
+  renderCalendar();
+  focusDay(calFocus);
+  paintRange(calFocus);
+});
+
+$("filter-reset").addEventListener("click", () => {
+  draft = emptyFilter();
+  pickingEnd = "from";
+  renderFilterDialog();
+  $("filter-title").focus();
+});
+
+$("filter-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  filterDialog.close();
+  applyFilter(draft);
+});
+
+// ---------- Select and delete filtered transactions ----------
+function entrySelectCell(entry, row) {
+  const box = el("input", { type: "checkbox", className: "plan-check", checked: selectedEntryIds.has(entry.id) });
+  box.setAttribute("aria-label", `Select ${ENTRY_TYPES[entry.kind].label} ${formatMoney(entry.amount)}, ${showDay(isoDay(new Date(entry.created_at)))}`);
+  box.addEventListener("change", () => {
+    if (box.checked) selectedEntryIds.add(entry.id);
+    else selectedEntryIds.delete(entry.id);
+    updateEntrySelection();
+  });
+  row.dataset.entryId = entry.id;
+  // Ticking must not open the entry's details.
+  return el("td", { className: "select-cell", onclick: (event) => event.stopPropagation() }, el("label", {}, box));
+}
+
+function updateEntrySelection() {
+  const rows = [...$("entries-body").querySelectorAll(".entry-row[data-entry-id]")];
+  rows.forEach((row) => {
+    const on = selectedEntryIds.has(Number(row.dataset.entryId));
+    row.classList.toggle("checked", on);
+    row.querySelector(".plan-check").checked = on;
+  });
+  const count = selectedEntryIds.size;
+  $("entries-select-head").hidden = !filterActive();
+  $("entries-select-all").checked = count > 0 && count === rows.length;
+  $("entries-select-all").indeterminate = count > 0 && count < rows.length;
+  $("entries-delete-btn").hidden = count === 0;
+  $("entries-delete-label").textContent = `Delete (${count})`;
+}
+
+$("entries-select-all").addEventListener("change", (event) => {
+  selectedEntryIds.clear();
+  if (event.target.checked) {
+    $("entries-body").querySelectorAll(".entry-row[data-entry-id]").forEach((row) => selectedEntryIds.add(Number(row.dataset.entryId)));
+  }
+  updateEntrySelection();
+});
+
+const bulkEntriesDialog = $("bulk-entries-dialog");
+const selectedEntries = () => currentAccount.entries.filter((entry) => selectedEntryIds.has(entry.id));
+
+$("entries-delete-btn").addEventListener("click", () => {
+  const picked = selectedEntries();
+  if (!filterActive() || !picked.length) return;
+  setError($("bulk-entries-form"), "");
+  $("bulk-entries-title").textContent = picked.length === 1 ? "Delete 1 Transaction?" : `Delete ${picked.length} Transactions?`;
+  $("bulk-entries-summary").replaceChildren(
+    ...Object.entries(ENTRY_TYPES).flatMap(([kind, type]) => {
+      const entries = picked.filter((entry) => entry.kind === kind);
+      if (!entries.length) return [];
+      const total = entries.reduce((sum, entry) => sum + toPaise(entry.amount), 0) / 100;
+      return el("li", {},
+        el("span", { className: "entry-badge " + type.className, textContent: `${entries.length} × ${type.label}` }),
+        el("strong", { className: "entry-amount " + type.className, textContent: type.sign + formatMoney(total) }));
+    })
+  );
+  const transfers = picked.some((entry) => entry.kind === "TR_OUT" || entry.kind === "TR_IN");
+  $("bulk-entries-warning").textContent =
+    (transfers ? "Transfers are deleted from both accounts. " : "") + "The balances are recalculated. This can't be undone.";
+  bulkEntriesDialog.showModal();
+  $("bulk-entries-title").focus();
+});
+
+$("bulk-entries-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const ids = selectedEntries().map((entry) => entry.id);
+  if (!ids.length) return bulkEntriesDialog.close();
+  setError(form, "");
+  try {
+    await withBusy(form, () =>
+      api(`/api/accounts/${currentAccount.id}/entries/delete`, { method: "POST", body: JSON.stringify({ ids }) })
+    );
+    bulkEntriesDialog.close();
+    selectedEntryIds.clear();
+    await loadAccounts(currentAccount.id);
+    toast(ids.length === 1 ? "Transaction deleted." : `Deleted ${ids.length} transactions.`);
+  } catch (err) {
+    setError(form, err.message); // refused: nothing was deleted
+  }
+});
 
 // ---------- Entry details / delete ----------
 // Click a transaction: everything about it, and Delete Entry. The first click on Delete

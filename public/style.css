@@ -3479,9 +3479,425 @@ body:not(.section-accounts) #accounts-drawer {
   font-size: 1.1rem;
 }
 
+.entries-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-bottom: 6px;
+}
+
 .entries-title {
-  margin: 0 0 2px;
+  flex: 1;
+  margin: 0;
   font-size: 1rem;
+}
+
+.card .entries-title {
+  margin: 0;
+}
+
+#entries-filter-btn.on {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* Filters in use: removable chips, then "3 of 40" and Clear All. */
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+}
+
+.active-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.active-filter:hover {
+  border-color: var(--accent);
+}
+
+.active-filter:focus-visible,
+.filter-chip:focus-visible,
+.date-field-btn:focus-visible,
+.date-field-clear:focus-visible,
+.cal-nav:focus-visible,
+.cal-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.active-filters-count {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* Checkbox column, only while a filter is on. The whole cell ticks the box. */
+.entries-table .select-cell {
+  width: 38px;
+  padding: 0;
+}
+
+.select-cell label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  cursor: pointer;
+}
+
+.entry-row.checked,
+.entry-row.checked:hover {
+  background: var(--danger-soft);
+}
+
+/* ---------- Filter popup ---------- */
+.filter-modal {
+  width: min(700px, calc(100% - 32px));
+}
+
+.filter-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 24px;
+}
+
+.filter-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.filter-label {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-chip {
+  --c: var(--accent);
+  padding: 6px 13px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.filter-chip.cr { --c: var(--ok); }
+.filter-chip.dr { --c: var(--danger); }
+.filter-chip.hold { --c: var(--savings); }
+
+.filter-chip:hover {
+  border-color: var(--c);
+}
+
+.filter-chip[aria-pressed="true"] {
+  color: color-mix(in srgb, var(--c) 80%, var(--text));
+  background: color-mix(in srgb, var(--c) 15%, transparent);
+  border-color: var(--c);
+}
+
+/* From / To: the highlighted one is the date the next click on the calendar sets. */
+.date-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.date-field {
+  position: relative;
+}
+
+.date-field-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.date-field-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.date-field-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.date-field-btn svg {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+
+.date-field-btn small,
+.date-field-btn strong {
+  display: block;
+  line-height: 1.35;
+}
+
+.date-field-btn small {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.date-field-btn strong {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.date-field-btn strong.unset {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.date-field-clear {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.date-field-clear:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.calendar {
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.cal-head strong {
+  flex: 1;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.cal-nav {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.cal-nav:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.cal-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.cal-nav svg {
+  width: 17px;
+  height: 17px;
+}
+
+.cal-week,
+.cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.cal-week span {
+  padding: 4px 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Always six weeks tall, so the popup doesn't jump between months. */
+.cal-days {
+  grid-template-rows: repeat(6, 36px);
+  row-gap: 2px;
+}
+
+.cal-day {
+  position: relative;
+  z-index: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.cal-day:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.cal-day:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cal-day.today {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Dot: there are transactions on this day. */
+.cal-day.has-entries::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* The range is one continuous band; its two ends are solid. */
+.cal-day.in-range,
+.cal-day.in-range:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 0;
+}
+
+.cal-day.range-start,
+.cal-day.range-end,
+.cal-day.range-start:hover:not(:disabled),
+.cal-day.range-end:hover:not(:disabled) {
+  font-weight: 700;
+  color: #fff;
+  background: var(--primary-bg);
+  border-radius: 0;
+}
+
+.cal-day.range-start,
+.cal-day.range-start:hover:not(:disabled) {
+  border-top-left-radius: 10px;
+  border-bottom-left-radius: 10px;
+}
+
+.cal-day.range-end,
+.cal-day.range-end:hover:not(:disabled) {
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+
+.cal-day.range-start::after,
+.cal-day.range-end::after {
+  background: #fff;
+}
+
+.filter-actions {
+  justify-content: space-between;
+}
+
+/* Small screens: the popup scrolls, but Clear / Show stay in reach at its bottom edge. */
+@media (max-width: 600px), (max-height: 600px) {
+  .filter-modal {
+    padding-bottom: 0;
+  }
+
+  .filter-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 12px 0;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Delete popup: one line per type, with how many and how much. */
+.bulk-summary {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 16px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.bulk-summary li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#filter-title:focus,
+#bulk-entries-title:focus {
+  outline: none;
 }
 
 .entries-table td {
@@ -3855,6 +4271,50 @@ body:not(.section-accounts) #accounts-drawer {
   .entry-time {
     display: block;
     margin-left: 0;
+  }
+
+  /* Filter popup: one column, tighter, so it fits a phone screen. */
+  .filter-modal {
+    padding: 16px 16px 0;
+  }
+
+  .filter-modal .stack {
+    gap: 12px;
+  }
+
+  .filter-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .filter-side {
+    gap: 12px;
+  }
+
+  .filter-label {
+    margin-bottom: 6px;
+  }
+
+  .filter-chips {
+    gap: 6px;
+  }
+
+  .filter-chip {
+    padding: 5px 11px;
+    font-size: 0.78rem;
+  }
+
+  .calendar {
+    padding: 8px;
+  }
+
+  .cal-days {
+    grid-template-rows: repeat(6, 33px);
+  }
+
+  .entries-table .select-cell {
+    width: 32px;
+    padding: 0;
   }
 
   /* Entry details: a Type tile (Credit / Debit / Transfer out ...), then a full-width Amount
