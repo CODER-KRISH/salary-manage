@@ -801,6 +801,7 @@ MAX_ACCOUNT_NAME = 60
 MAX_ACCOUNTS = 50
 PAISA = Decimal("0.01")
 MAX_ENTRY_AMOUNT = Decimal("1000000000")  # amounts are rupees with up to 2 decimals (paise)
+MAX_BULK_DELETE = 5000
 ENTRY_KINDS = {"CR", "DR", "HOLD", "RELEASE"}
 
 BALANCES_SQL = """
@@ -1011,40 +1012,55 @@ def history_stays_valid(db, account_id, removed_ids):
     return True
 
 
-@app.delete("/api/accounts/<int:account_id>/entries/<int:entry_id>")
-@login_required
-def delete_entry(account_id, entry_id):
-    """Delete one entry; a transfer is deleted together with its other half. Balances are
-    computed from the entries, so every balance (and the running balances) follow."""
+def remove_entries(account_id, entry_ids):
+    """Delete these entries of one account, all or nothing; a transfer is deleted together with its
+    other half. Balances are computed from the entries, so every balance follows.
+    Ids that are not on this account are ignored; 404 if none are left."""
     db = get_db()
-    find = """SELECT e.id, e.kind, e.pair_id FROM bank_entries e JOIN bank_accounts a ON a.id = e.account_id
-               WHERE e.id = %s AND e.account_id = %s AND a.user_id = %s"""
-    entry = db.execute(find, (entry_id, account_id, session["user_id"])).fetchone()
-    if entry is None:
-        raise ApiError("Entry not found.", 404)
-
+    owned_account(db, account_id)
+    find = """SELECT e.id, p.id AS pair_id, p.account_id AS pair_account
+                FROM bank_entries e LEFT JOIN bank_entries p ON p.id = e.pair_id
+               WHERE e.account_id = %s AND e.id = ANY(%s)"""
     with db.transaction():
-        ids, affected = {entry_id}, {account_id}
-        if entry["pair_id"]:
-            pair = db.execute(
-                "SELECT id, account_id FROM bank_entries WHERE id = %s", (entry["pair_id"],)
-            ).fetchone()
-            if pair:
-                ids.add(pair["id"])
-                affected.add(pair["account_id"])
-        # Lock every account involved (id order, like transfers), then check the entry is still there.
+        rows = db.execute(find, (account_id, entry_ids)).fetchall()
+        affected = {account_id} | {row["pair_account"] for row in rows if row["pair_id"]}
+        # Lock every account involved (id order, like transfers), then read the entries again:
+        # some may have been deleted while waiting.
         names = {acc_id: owned_account(db, acc_id, lock=True)["name"] for acc_id in sorted(affected)}
-        if db.execute(find, (entry_id, account_id, session["user_id"])).fetchone() is None:
+        rows = db.execute(find, (account_id, entry_ids)).fetchall()
+        if not rows:
             raise ApiError("Entry not found.", 404)
+        ids = {row["id"] for row in rows} | {row["pair_id"] for row in rows if row["pair_id"]}
         for acc_id in sorted(affected):
             if not history_stays_valid(db, acc_id, ids):
+                what = "this entry" if len(rows) == 1 else "these entries"
                 raise ApiError(
-                    f"Can't delete this entry: {names[acc_id]} would go below ₹0. "
+                    f"Can't delete {what}: {names[acc_id]} would go below ₹0. "
                     "Delete the later entries that use this money first.",
                     409,
                 )
         db.execute("DELETE FROM bank_entries WHERE id = ANY(%s)", (list(ids),))
     return jsonify(deleted=sorted(ids), accounts=sorted(affected))
+
+
+@app.delete("/api/accounts/<int:account_id>/entries/<int:entry_id>")
+@login_required
+def delete_entry(account_id, entry_id):
+    """Delete one entry (a transfer: both halves)."""
+    return remove_entries(account_id, [entry_id])
+
+
+@app.post("/api/accounts/<int:account_id>/entries/delete")
+@login_required
+def delete_entries(account_id):
+    """Delete the ticked entries of one account in one go."""
+    ids = json_body().get("ids")
+    if (not isinstance(ids, list) or not ids
+            or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)):
+        raise ApiError("Select at least one entry to delete.")
+    if len(ids) > MAX_BULK_DELETE:
+        raise ApiError(f"Delete at most {MAX_BULK_DELETE} entries at a time.")
+    return remove_entries(account_id, ids)
 
 
 # ---------- Static site ----------
