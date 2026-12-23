@@ -206,6 +206,8 @@ There is no automated test suite yet. After starting the app, go through this ch
 6. Open a plan and check the category bar, the category/bank totals and the breakdown table
    (on a phone the breakdown shows two lines per item, with no sideways scrolling).
 7. Click **Edit**, change an amount, save: the plan and the sidebar update.
+   - Hold the grip (⠿) of a line and drag it up or down, then save: the breakdown keeps the new order.
+     Works with a mouse and with a finger; with the grip focused, the ↑ / ↓ keys also move the line.
 
 ### Deleting plans
 8. **Bin icon:** hover a plan card (desktop) and click the bin → confirm → the plan is removed.

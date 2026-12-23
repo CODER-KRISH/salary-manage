@@ -2373,7 +2373,7 @@ tfoot .num {
 .rows-head,
 .row {
   display: grid;
-  grid-template-columns: 2fr 1.3fr 1.5fr 1fr 36px;
+  grid-template-columns: 28px 2fr 1.3fr 1.5fr 1fr 36px;
   gap: 8px;
   align-items: center;
 }
@@ -2396,6 +2396,76 @@ tfoot .num {
 
 .row {
   animation: fade-up 0.25s var(--ease) backwards;
+}
+
+/* ---------- Reordering lines (drag by the grip) ---------- */
+.drag-handle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none; /* a finger on the grip drags the line instead of scrolling the page */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.drag-handle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.drag-handle:hover,
+.drag-handle:focus-visible,
+.row.dragging .drag-handle {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.drag-handle:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.row.dragging .drag-handle {
+  outline: none; /* the whole line is outlined instead */
+}
+
+/* A single line has nowhere to go. */
+.row:only-child .drag-handle {
+  visibility: hidden;
+}
+
+/* Already on screen: moving it in the list must not replay the entrance fade. */
+.row.settled {
+  animation: none;
+}
+
+.rows.sorting {
+  cursor: grabbing;
+}
+
+.rows.sorting .row {
+  transition: transform 0.18s var(--ease);
+}
+
+.rows.sorting .drag-handle {
+  cursor: grabbing;
+}
+
+.rows.sorting .row.dragging {
+  position: relative;
+  z-index: 1;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg), 0 0 0 1px var(--accent);
+  transition: none; /* follows the pointer exactly */
 }
 
 .row.removing {
@@ -2536,9 +2606,19 @@ tfoot .num {
     grid-column: 1 / -1;
   }
 
+  /* Last line of the card: [Amount] [grip  ✕] */
   .row .remove {
     justify-self: end;
     grid-column: 2;
+    grid-row: 3;
+  }
+
+  .row .drag-handle {
+    justify-self: end;
+    grid-column: 2;
+    grid-row: 3;
+    width: 44px;
+    margin-right: 44px;
   }
 
   .profile-btn {

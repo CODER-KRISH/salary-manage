@@ -2131,8 +2131,148 @@ function addRow(item = { purpose: "", category: "consumption", bank: "", amount:
       updateEditorTotal();
     }, 180);
   });
+  const handle = row.querySelector(".drag-handle");
+  handle.addEventListener("pointerdown", (event) => startRowDrag(event, row));
+  handle.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    if (rowsBox.classList.contains("sorting")) return;
+    const rows = [...rowsBox.children];
+    const from = rows.indexOf(row);
+    const to = from + (event.key === "ArrowUp" ? -1 : 1);
+    if (to < 0 || to >= rows.length) return;
+    moveRow(row, to);
+    handle.focus(); // moving the element drops its focus
+    row.scrollIntoView({ block: "nearest" });
+  });
   rowsBox.append(row);
   return row;
+}
+
+// Put a line at position `to`, with every line gliding from where it is on screen now.
+function moveRow(row, to) {
+  const rows = [...rowsBox.children];
+  const from = rows.indexOf(row);
+  const before = rows.map((r) => r.getBoundingClientRect().top);
+  rowsBox.classList.remove("sorting");
+  row.classList.remove("dragging");
+  rows.forEach((r) => {
+    r.style.transform = "";
+    r.classList.add("settled");
+  });
+  if (to !== from) rowsBox.insertBefore(row, to > from ? rows[to].nextSibling : rows[to]);
+  if (reduceMotion.matches) return;
+  rows.forEach((r, i) => {
+    const shift = before[i] - r.getBoundingClientRect().top;
+    if (Math.abs(shift) < 1) return;
+    r.animate([{ transform: `translateY(${shift}px)` }, { transform: "none" }], { duration: 180, easing: "ease-out" });
+  });
+}
+
+// Drag a line by its grip (mouse, pen or finger). The page order only changes on release;
+// until then the other lines just slide aside to show where the line will land.
+function startRowDrag(event, row) {
+  const rows = [...rowsBox.children];
+  if (event.button !== 0 || !event.isPrimary || rows.length < 2) return;
+  if (rowsBox.classList.contains("sorting") || rowsBox.querySelector(".removing")) return;
+  event.preventDefault(); // no text selection
+  const handle = event.currentTarget;
+  handle.focus({ preventScroll: true });
+  handle.setPointerCapture(event.pointerId);
+
+  const scroller = rowsBox.closest(".editor-body");
+  rows.forEach((r) => r.classList.add("settled"));
+  // Positions inside the list, so scrolling during the drag doesn't matter.
+  const listTop = () => rowsBox.getBoundingClientRect().top;
+  const origin = listTop();
+  const boxes = rows.map((r) => {
+    const { top, height } = r.getBoundingClientRect();
+    return { top: top - origin, height };
+  });
+  const from = rows.indexOf(row);
+  const own = boxes[from];
+  const step = own.height + (parseFloat(getComputedStyle(rowsBox).rowGap) || 0);
+  const last = boxes[boxes.length - 1];
+  const maxTop = last.top + last.height - own.height;
+  const grab = event.clientY - origin - own.top; // where on the line it was grabbed
+  let pointerY = event.clientY;
+  let to = from;
+  let frame = 0;
+
+  rowsBox.classList.add("sorting");
+  row.classList.add("dragging");
+
+  function update() {
+    const top = Math.min(Math.max(pointerY - listTop() - grab, 0), maxTop);
+    row.style.transform = `translateY(${top - own.top}px)`;
+    to = from;
+    rows.forEach((r, i) => {
+      if (i === from) return;
+      const middle = boxes[i].top + boxes[i].height / 2;
+      let shift = 0;
+      if (i < from && top < middle) {
+        shift = step;
+        to -= 1;
+      } else if (i > from && top + own.height > middle) {
+        shift = -step;
+        to += 1;
+      }
+      r.style.transform = shift ? `translateY(${shift}px)` : "";
+    });
+  }
+
+  // Near the top or bottom edge of the editor: keep scrolling while the line is held there.
+  function tick() {
+    const view = scroller.getBoundingClientRect();
+    const edge = 56;
+    // Only towards the edge it is moved to: a grip that already sits near an edge can be held still.
+    const moved = pointerY - event.clientY;
+    let over = 0;
+    if (moved > 8) over = Math.max(pointerY - (view.bottom - edge), 0);
+    else if (moved < -8) over = Math.min(pointerY - (view.top + edge), 0);
+    if (over) scroller.scrollTop += Math.max(-14, Math.min(14, over / 4));
+    update();
+    frame = requestAnimationFrame(tick);
+  }
+
+  function onMove(e) {
+    if (e.pointerId === event.pointerId) pointerY = e.clientY;
+  }
+
+  function finish(target) {
+    cancelAnimationFrame(frame);
+    handle.removeEventListener("pointermove", onMove);
+    handle.removeEventListener("pointerup", onUp);
+    handle.removeEventListener("lostpointercapture", onCancel);
+    document.removeEventListener("keydown", onKey, true);
+    moveRow(row, target);
+    if (row.isConnected) handle.focus({ preventScroll: true });
+  }
+
+  function onUp(e) {
+    if (e.pointerId !== event.pointerId) return;
+    pointerY = e.clientY;
+    update();
+    finish(to);
+  }
+
+  // Interrupted (e.g. a call comes in) or Esc: the line goes back where it was.
+  function onCancel() {
+    finish(from);
+  }
+
+  function onKey(e) {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    finish(from);
+  }
+
+  handle.addEventListener("pointermove", onMove);
+  handle.addEventListener("pointerup", onUp);
+  handle.addEventListener("lostpointercapture", onCancel);
+  document.addEventListener("keydown", onKey, true);
+  frame = requestAnimationFrame(tick);
 }
 
 function readRows() {
