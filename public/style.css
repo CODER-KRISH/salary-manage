@@ -3497,6 +3497,16 @@ body:not(.section-accounts) #accounts-drawer {
   margin: 0;
 }
 
+/* Phones only (see max-width: 600px). */
+#view-balances-btn {
+  display: none;
+}
+
+#balances-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 #entries-filter-btn.on {
   color: var(--accent);
   background: var(--accent-soft);
@@ -3546,7 +3556,7 @@ body:not(.section-accounts) #accounts-drawer {
   color: var(--muted);
 }
 
-/* Checkbox column, only after Delete is clicked on a filtered list. The whole cell ticks the box. */
+/* Checkbox column, only while a filter is on. The whole cell ticks the box. */
 .entries-table .select-cell {
   width: 38px;
   padding: 0;
@@ -3886,6 +3896,7 @@ body:not(.section-accounts) #accounts-drawer {
   gap: 12px;
 }
 
+#balances-title:focus,
 #filter-title:focus,
 #bulk-entries-title:focus {
   outline: none;
@@ -4161,8 +4172,47 @@ body:not(.section-accounts) #accounts-drawer {
     border-radius: 10px;
   }
 
-  #add-entry-btn span {
+  #add-entry-btn span,
+  #entries-delete-btn span,
+  #entries-filter-btn span {
     display: none;
+  }
+
+  #view-balances-btn {
+    display: inline-flex;
+    height: 34px;
+    padding: 0 14px;
+  }
+
+  /* Delete and Filter: icon only, the same square as the + button. */
+  #entries-delete-btn,
+  #entries-filter-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+
+  /* Balances popup: one line per balance, label left and amount right, all the same size. */
+  #balances-dialog {
+    padding: 16px;
+  }
+
+  #balances-dialog .balance-grid {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 14px 0 0;
+  }
+
+  #balances-dialog .balance-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 14px;
+  }
+
+  #balances-dialog .balance-value {
+    flex-shrink: 0; /* never cut the amount; the label wraps instead */
+    font-size: 1.05rem;
   }
 
   #add-entry-btn svg {
@@ -4244,6 +4294,7 @@ body:not(.section-accounts) #accounts-drawer {
   .entries-table .entry-badge {
     padding: 1px 8px;
     font-size: 0.7rem;
+    white-space: normal; /* "Transfer out" takes two lines when crore amounts need the width */
   }
 
   .entry-time,
@@ -4305,7 +4356,8 @@ body:not(.section-accounts) #accounts-drawer {
   }
 
   .entries-table .select-cell {
-    width: 32px;
+    width: 26px;
+    min-width: 26px;
     padding: 0;
   }
 
@@ -4430,5 +4482,25 @@ body:not(.section-accounts) #accounts-drawer {
 
   .detail-actions {
     display: none;
+  }
+}
+
+/* Narrow phones: a little smaller, so crore balances still fit beside the checkboxes. */
+@media (max-width: 374px) {
+  .entries-table {
+    font-size: 0.76rem;
+  }
+
+  .entries-table th,
+  .entries-table td {
+    padding-inline: 3px;
+  }
+
+  .entries-table .entry-badge {
+    padding-inline: 6px;
+  }
+
+  .entries-table .entry-balance {
+    font-size: 0.64rem;
   }
 }

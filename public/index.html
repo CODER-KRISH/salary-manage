@@ -377,12 +377,15 @@
                   <p class="eyebrow">Bank Account</p>
                   <h1 id="account-name"></h1>
                 </div>
+                <!-- Phones only: opens the four balances in a popup -->
+                <button type="button" class="btn btn-secondary btn-sm" id="view-balances-btn" aria-haspopup="dialog">View</button>
                 <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn" title="Add Entry" aria-label="Add Entry">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                   <span>Add Entry</span>
                 </button>
               </div>
-              <div class="balance-grid">
+              <!-- Phones: script.js moves this into #balances-dialog -->
+              <div class="balance-grid" id="balance-grid">
                 <div class="balance-card balance-available">
                   <span class="balance-label">Available Balance</span>
                   <strong class="balance-value" id="bal-available"></strong>
@@ -407,7 +410,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
                   <span id="entries-delete-label"></span>
                 </button>
-                <button type="button" class="btn btn-ghost btn-sm" id="entries-filter-btn" aria-haspopup="dialog">
+                <button type="button" class="btn btn-ghost btn-sm" id="entries-filter-btn" aria-haspopup="dialog" aria-label="Filter" title="Filter">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z"/></svg>
                   <span>Filter</span>
                 </button>
@@ -785,6 +788,14 @@
         <button type="submit" class="btn btn-danger-ghost" id="detail-delete">Delete Entry</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Phones: the account's balances (the four tiles are moved in here by script.js) -->
+  <dialog id="balances-dialog" class="modal" aria-labelledby="balances-title">
+    <div class="modal-head">
+      <h2 id="balances-title" tabindex="-1"></h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close" title="Close">✕</button>
+    </div>
   </dialog>
 
   <!-- Filter transactions: period (quick picks or the From / To calendar) and entry types -->
