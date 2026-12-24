@@ -1784,8 +1784,13 @@ function renderAccounts() {
   const acc = currentAccount;
   detail.style.setProperty("--bank", bankColor(acc.name));
   $("account-name").textContent = acc.name;
+  // Net balance = everything in the account, the amount on hold included.
+  const net = (toPaise(acc.available) + toPaise(acc.on_hold)) / 100;
   // Long figures (lakhs, crores) get a smaller font so they fit the tile instead of being cut off.
-  [["bal-available", acc.available], ["bal-hold", acc.on_hold], ["bal-cr", acc.credits], ["bal-dr", acc.debits]].forEach(([id, value]) => {
+  [
+    ["strip-net", net], ["strip-available", acc.available], ["strip-hold", acc.on_hold],
+    ["bal-available", acc.available], ["bal-hold", acc.on_hold], ["bal-cr", acc.credits], ["bal-dr", acc.debits],
+  ].forEach(([id, value]) => {
     const text = formatMoney(value);
     $(id).textContent = text;
     $(id).classList.toggle("long", text.length > 11);
@@ -2548,16 +2553,29 @@ function openEntryDetail(entry, balance) {
   $("detail-amount").className ="detail-amount entry-amount " + type.className;
   $("detail-amount").textContent = type.sign + formatMoney(entry.amount);
 
+  // "December 29, 2026 • 09:40 AM"
+  const dateTime =
+    when.toLocaleDateString("en-US", { month: "long", day: "2-digit", year: "numeric" }) + " • " +
+    when.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
   const rows = [
     ["Account", currentAccount.name],
-    ["Date", when.toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })],
-    ["Time", when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })],
+    ["Date & Time", dateTime],
     ["Balance After", formatMoney(balance)],
   ];
-  if (type.prefix) rows.splice(1, 0, [type.prefix === "To" ? "Transferred To" : "Received From", entry.counterpart || "A deleted account"]);
+  if (type.prefix) {
+    const other = entry.counterpart || "A deleted account";
+    const isOut = type.prefix === "To";
+    if (phoneQuery.matches) {
+      // Phones: [From] [To] side by side, in the direction the money moved.
+      const [from, to] = isOut ? [currentAccount.name, other] : [other, currentAccount.name];
+      rows.splice(0, 1, ["From", from], ["To", to]);
+    } else {
+      rows.splice(1, 0, [isOut ? "Transferred To" : "Received From", other]);
+    }
+  }
   $("detail-list").replaceChildren(
     ...rows.map(([label, value]) =>
-      el("div", { className: label === "Date" || label === "Time" ? "" : "wide" },
+      el("div", { className: label === "From" || label === "To" ? "" : "wide" },
         el("dt", { textContent: label }),
         el("dd", { textContent: value }))
     )
