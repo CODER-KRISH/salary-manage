@@ -617,6 +617,13 @@ $("plan-search").addEventListener("keydown", (event) => {
   }
 });
 
+// "Salary ₹14,800" and "Other ₹2,000" pills (plan cards, and the open plan's header on phones).
+function incomeChips(plan) {
+  return [["Salary", plan.salary], ["Other", plan.other_amount]].map(([label, amount]) =>
+    el("span", { className: "income-chip" }, el("span", { textContent: label }), el("strong", { textContent: formatINR(amount) }))
+  );
+}
+
 function renderPlanList() {
   const list = $("plan-list");
   list.replaceChildren();
@@ -685,8 +692,7 @@ function renderPlanList() {
           ? el(
               "span",
               { className: "plan-income" },
-              el("span", { className: "income-chip" }, el("span", { textContent: "Salary" }), el("strong", { textContent: formatINR(plan.salary) })),
-              el("span", { className: "income-chip" }, el("span", { textContent: "Other" }), el("strong", { textContent: formatINR(plan.other_amount) }))
+              ...incomeChips(plan)
             )
           : "",
         el("span", {
@@ -1137,6 +1143,8 @@ function renderPlan(plan) {
   $("plan-created").textContent = plan.plan_date ? plan.plan_date.split("-").reverse().join("-") : "";
   $("plan-created").dateTime = plan.plan_date || "";
   $("plan-created-wrap").hidden = !plan.plan_date;
+  $("plan-head-income").hidden = !plan.other_amount; // salary only: the total already says it all
+  $("plan-head-income").replaceChildren(...(plan.other_amount ? incomeChips(plan) : []));
 
   // Category tiles (each has its own share bar)
   const byCategory = groupBy(items, "category");
@@ -1168,6 +1176,14 @@ function renderPlan(plan) {
 $("edit-btn").addEventListener("click", () => openEditor(currentPlan));
 
 $("delete-btn").addEventListener("click", () => currentPlan && deletePlans([currentPlan.id]));
+
+// Phones: Edit / Delete as plain text items under three dots.
+$("plan-more-btn").addEventListener("click", () =>
+  openPopMenu($("plan-more-btn"), [
+    { label: "Edit", action: () => openEditor(currentPlan) },
+    { label: "Delete", danger: true, action: () => currentPlan && deletePlans([currentPlan.id]) },
+  ])
+);
 
 // ---------- Profile ----------
 
@@ -1227,7 +1243,8 @@ function openDialog(dialog, prefill) {
   setSuccess(form, "");
   form.querySelectorAll(".fields").forEach((fields) => (fields.disabled = false));
   form.querySelectorAll("[type=submit]").forEach((btn) => (btn.hidden = false));
-  form.querySelector(".actions [data-close]").textContent = "Cancel";
+  const cancel = form.querySelector(".actions [data-close]"); // Add Entry only has the ✕
+  if (cancel) cancel.textContent = "Cancel";
   setHint(newUsernameHint, USERNAME_RULES);
   if (prefill) prefill(form);
   dialog.showModal();
@@ -1947,8 +1964,18 @@ $("account-form").addEventListener("submit", async (event) => {
 
 // Manual entries: one "Add Entry" popup; the user picks Credit, Debit, Place Hold or
 // Release Hold from four tiles, then enters the amount.
+// The same popup edits an existing entry (pencil in Entry Details): type and amount, or only the
+// amount for a transfer.
+let editingEntry = null; // the entry being edited, null when adding
+const isTransferEntry = (entry) => entry.kind === "TR_OUT" || entry.kind === "TR_IN";
+
 function entryHint(kind) {
   if (!currentAccount) return "";
+  if (editingEntry) {
+    return isTransferEntry(editingEntry)
+      ? "Changes the transfer in both accounts and recalculates their balances."
+      : "The date stays the same. All balances are recalculated.";
+  }
   if (!kind) return "Choose a type above.";
   if (kind === "CR") return `Adds to the available balance (now ${formatMoney(currentAccount.available)}).`;
   if (kind === "DR") return `At most the available balance: ${formatMoney(currentAccount.available)}.`;
@@ -1957,28 +1984,41 @@ function entryHint(kind) {
   return `Moves money back to the available balance. At most ${formatMoney(currentAccount.on_hold)} (on hold).`;
 }
 
-function openEntryDialog() {
+function openEntryDialog(entry = null) {
   if (!currentAccount) return;
+  editingEntry = entry;
   openDialog(entryDialog, (form) => {
+    $("entry-dialog-title").textContent = entry ? "Edit Entry" : "Add Entry";
     $("entry-account").textContent = `Account: ${currentAccount.name}`;
-    // Nothing on hold: Release Hold can't be used yet.
+    $("entry-kinds").hidden = Boolean(entry) && isTransferEntry(entry);
+    // Nothing on hold: Release Hold can't be used yet. (Editing: the server checks the whole history.)
     const release = form.querySelector("[name=kind][value=RELEASE]");
-    release.disabled = currentAccount.on_hold <= 0;
+    release.disabled = !entry && currentAccount.on_hold <= 0;
     release.closest(".kind-tile").title = release.disabled ? "Nothing is on hold" : "";
     // Transfer: only with more than one account; the list holds the user's other accounts.
     const others = accounts.filter((a) => a.id !== currentAccount.id);
-    $("transfer-tile").hidden = others.length === 0;
+    $("transfer-tile").hidden = Boolean(entry) || others.length === 0;
     $("transfer-to").replaceChildren(
       ...others.map((a) => el("option", { value: a.id, textContent: `${a.name} (${formatMoney(a.available)})` }))
     );
     $("transfer-to-field").hidden = true;
     $("entry-hint").textContent = entryHint(null);
+    if (!entry) return;
+    form.amount.value = entry.amount.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    if (isTransferEntry(entry)) {
+      const other = entry.counterpart || "a deleted account";
+      $("entry-account").textContent = entry.kind === "TR_OUT"
+        ? `Transfer: ${currentAccount.name} → ${other}`
+        : `Transfer: ${other} → ${currentAccount.name}`;
+    } else {
+      form.querySelector(`[name=kind][value=${entry.kind}]`).checked = true;
+    }
   });
   // Start on the title, not the first tile: a focus ring there looked like Credit was chosen.
   $("entry-dialog-title").focus();
 }
 
-$("add-entry-btn").addEventListener("click", openEntryDialog);
+$("add-entry-btn").addEventListener("click", () => openEntryDialog());
 
 $("entry-form").addEventListener("change", (event) => {
   if (event.target.name !== "kind") return;
@@ -1991,18 +2031,20 @@ $("entry-form").addEventListener("submit", async (event) => {
   const form = event.target;
   setError(form, "");
   const picked = form.querySelector("[name=kind]:checked");
-  if (!picked) {
+  const editingTransfer = editingEntry && isTransferEntry(editingEntry);
+  if (!picked && !editingTransfer) {
     setError(form, "Choose the type of entry.");
     form.querySelector("[name=kind]").focus();
     return;
   }
-  const kind = picked.value;
+  const kind = editingTransfer ? editingEntry.kind : picked.value;
   const amount = parseMoney(form.amount.value);
   if (Number.isNaN(amount) || amount <= 0) {
     setError(form, "Enter an amount greater than 0, with at most 2 decimals (e.g. 6700.89).");
     form.amount.focus();
     return;
   }
+  if (editingEntry) return submitEntryEdit(form, editingEntry, kind, amount);
   // Same checks as the server, so the message shows without a round trip.
   const limit = ["DR", "HOLD", "TRANSFER"].includes(kind)
     ? currentAccount.available
@@ -2031,6 +2073,20 @@ $("entry-form").addEventListener("submit", async (event) => {
     setError(form, err.message);
   }
 });
+
+// Save a changed entry. Later balances (and for a transfer the other account) change too, so reload.
+async function submitEntryEdit(form, entry, kind, amount) {
+  try {
+    await withBusy(form, () =>
+      api(`/api/accounts/${currentAccount.id}/entries/${entry.id}`, { method: "PUT", body: JSON.stringify({ kind, amount }) })
+    );
+    entryDialog.close();
+    await loadAccounts(currentAccount.id);
+    toast(isTransferEntry(entry) ? "Transfer updated in both accounts." : "Entry updated.");
+  } catch (err) {
+    setError(form, err.message); // refused (e.g. a balance would go below ₹0): nothing was changed
+  }
+}
 
 // Transfer between two of the user's accounts: both balances change, so reload the list too.
 async function submitTransfer(form, amount) {
@@ -2510,12 +2566,17 @@ function openEntryDetail(entry, balance) {
   $("detail-title").focus();
 }
 
+$("detail-edit").addEventListener("click", () => {
+  detailDialog.close();
+  openEntryDialog(detailEntry);
+});
+
 $("detail-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
   const entry = detailEntry;
   if (!entry) return;
-  const isTransfer = entry.kind === "TR_OUT" || entry.kind === "TR_IN";
+  const isTransfer = isTransferEntry(entry);
   if (!deleteArmed) {
     deleteArmed = true;
     const warning = $("detail-warning");

@@ -10,6 +10,7 @@ Each user logs in with a username and password and only sees their own plans, wh
 - Accounts with username + password, a one-time recovery code, and lockout after repeated wrong attempts
 - Create, edit and delete salary plans, with a per-category and per-bank breakdown
 - Delete one plan with the bin icon on its card (shown on hover on desktop), or the bin icon at the top of an open plan
+  (phones: **⋮** → **Edit** / **Delete**)
 - Delete several plans at once: tick the checkbox next to **My plans** to select all, untick the ones to keep, click **Delete**
 - Import an example plan (₹14,800, dated 01-01-2026) to get started
 - Profile page: change name, username, password and recovery code
@@ -21,7 +22,8 @@ Each user logs in with a username and password and only sees their own plans, wh
   A debit or hold can't make the available balance negative, and a release can't exceed the amount on hold.
   Amounts can have paise (up to 2 decimals, e.g. ₹6,700.89) and every bank amount is shown with 2 decimals
   With two or more accounts, **Add Entry** also offers **Transfer** between your own accounts
-  Click any transaction to see its details and **Delete Entry**; deleting a transfer removes it from both accounts
+  Click any transaction to see its details, edit it (pencil icon: type and amount, for a transfer only the amount)
+  or **Delete Entry**; editing or deleting a transfer changes both accounts
   **Filter** transactions by period (quick picks, or From / To on a calendar) and by type (Credit includes transfers in,
   Debit includes transfers out). While a filter is on, every transaction has a checkbox: tick some
   (or all, in the table header) and click **Delete** to remove them in one go.
@@ -258,6 +260,9 @@ There is no automated test suite yet. After starting the app, go through this ch
     that a later debit spent) is refused with a message: delete the later entry first.
 19. **Decimals:** add a credit of `6700.89`: every tile, list card and "Bal ₹…" line shows ₹6,700.89, and
     whole amounts show as e.g. ₹8,000.00. Three decimals (`10.123`) are refused.
+20. **Edit:** click a transaction, then the pencil in the top right corner. Change the type or amount and save with **✓**
+    (**✕** closes without saving). The date stays and every balance is recalculated. For a transfer only the amount can
+    change, and it changes in both accounts. An edit that would push a balance below ₹0 at any point is refused.
 
 ### Optional: test the API directly
 With the app running, in PowerShell:
@@ -322,6 +327,7 @@ password protection. Afterwards, put the new password in `DATABASE_URL` in `serv
 | GET / POST | `/api/accounts` | List the user's bank accounts with balances / add one: `{"name": "HDFC Salary"}` (starts at ₹0) |
 | GET | `/api/accounts/<id>` | One account: balances (`available`, `on_hold`, `credits`, `debits`) and its entries, newest first |
 | POST | `/api/accounts/<id>/transfer` | Move money to another of the user's accounts: `{"to_account_id": 2, "amount": 5000}`; refused above the available balance. Stored as a `TR_OUT` / `TR_IN` entry pair |
+| PUT | `/api/accounts/<id>/entries/<entry_id>` | Edit an entry: `{"kind": "CR", "amount": 500}`. A transfer keeps its kind and changes in both accounts. Refused (409) if any balance would go below ₹0 in the history |
 | DELETE | `/api/accounts/<id>/entries/<entry_id>` | Delete an entry (a transfer together with its other half). Refused (409) if any balance would go below ₹0 in the history |
 | POST | `/api/accounts/<id>/entries` | Manual entry `{"kind": "CR" \| "DR" \| "HOLD" \| "RELEASE", "amount": 6700.89}` (rupees, up to 2 decimals); refused if it would make the available balance negative or release more than is on hold |
 

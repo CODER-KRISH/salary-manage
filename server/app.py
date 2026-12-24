@@ -995,7 +995,7 @@ AVAILABLE_CHANGE = {"CR": 1, "TR_IN": 1, "RELEASE": 1, "DR": -1, "TR_OUT": -1, "
 HOLD_CHANGE = {"HOLD": 1, "RELEASE": -1}
 
 
-def history_stays_valid(db, account_id, removed_ids):
+def history_stays_valid(db, account_id, removed_ids=()):
     """True if, without `removed_ids`, the account's available balance and amount on hold
     never go below zero at any point in its history (no overdraft, never)."""
     rows = db.execute(
@@ -1041,6 +1041,51 @@ def remove_entries(account_id, entry_ids):
                 )
         db.execute("DELETE FROM bank_entries WHERE id = ANY(%s)", (list(ids),))
     return jsonify(deleted=sorted(ids), accounts=sorted(affected))
+
+
+@app.put("/api/accounts/<int:account_id>/entries/<int:entry_id>")
+@login_required
+def update_entry(account_id, entry_id):
+    """Change the type and amount of a manual entry, or the amount of a transfer (both halves).
+    The date stays. Refused if any balance would go below zero at any point in the history."""
+    data = json_body()
+    kind = str(data.get("kind", "")).strip().upper()
+    amount = clean_amount(data.get("amount"))
+
+    db = get_db()
+    owned_account(db, account_id)
+    with db.transaction():
+        # An entry never moves to another account, so the accounts to lock are known up front.
+        row = db.execute(
+            """SELECT e.kind, e.pair_id, p.account_id AS pair_account
+                 FROM bank_entries e LEFT JOIN bank_entries p ON p.id = e.pair_id
+                WHERE e.account_id = %s AND e.id = %s""",
+            (account_id, entry_id),
+        ).fetchone()
+        if row is None:
+            raise ApiError("Entry not found.", 404)
+        if row["kind"] in ENTRY_KINDS:
+            if kind not in ENTRY_KINDS:
+                raise ApiError("Choose Credit, Debit, Hold or Release.")
+        elif kind != row["kind"]:
+            raise ApiError("The type of a transfer can't be changed.")
+        affected = {account_id} | ({row["pair_account"]} if row["pair_id"] else set())
+        names = {acc_id: owned_account(db, acc_id, lock=True)["name"] for acc_id in sorted(affected)}
+        updated = db.execute("UPDATE bank_entries SET kind = %s, amount = %s WHERE id = %s",
+                             (kind, amount, entry_id)).rowcount
+        if not updated:  # deleted while waiting for the lock
+            raise ApiError("Entry not found.", 404)
+        if row["pair_id"]:
+            db.execute("UPDATE bank_entries SET amount = %s WHERE id = %s", (amount, row["pair_id"]))
+        # Checked after the change; raising rolls it back.
+        for acc_id in sorted(affected):
+            if not history_stays_valid(db, acc_id):
+                raise ApiError(
+                    f"Can't save this change: the available balance or amount on hold of {names[acc_id]} "
+                    "would go below ₹0 at some point in its history.",
+                    409,
+                )
+    return get_account(account_id)
 
 
 @app.delete("/api/accounts/<int:account_id>/entries/<int:entry_id>")
