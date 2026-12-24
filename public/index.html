@@ -384,6 +384,21 @@
                   <p class="eyebrow">Bank Account</p>
                   <h1 id="account-name"></h1>
                 </div>
+                <!-- Laptops only: three compact tiles beside the name, instead of #balance-grid -->
+                <div class="balance-strip">
+                  <div class="balance-card balance-available">
+                    <span class="balance-label">Available Balance</span>
+                    <strong class="balance-value" id="strip-available"></strong>
+                  </div>
+                  <div class="balance-card balance-net">
+                    <span class="balance-label">Net Balance</span>
+                    <strong class="balance-value" id="strip-net"></strong>
+                  </div>
+                  <div class="balance-card balance-hold">
+                    <span class="balance-label">Hold Amount</span>
+                    <strong class="balance-value" id="strip-hold"></strong>
+                  </div>
+                </div>
                 <!-- Phones only: opens the four balances in a popup -->
                 <button type="button" class="btn btn-secondary btn-sm" id="view-balances-btn" aria-haspopup="dialog">View</button>
                 <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn" title="Add Entry" aria-label="Add Entry">
@@ -391,7 +406,7 @@
                   <span>Add Entry</span>
                 </button>
               </div>
-              <!-- Phones: script.js moves this into #balances-dialog -->
+              <!-- Tablets: shown here. Phones: script.js moves this into #balances-dialog. Laptops: hidden -->
               <div class="balance-grid" id="balance-grid">
                 <div class="balance-card balance-available">
                   <span class="balance-label">Available Balance</span>

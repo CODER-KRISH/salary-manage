@@ -3510,6 +3510,7 @@ body:not(.section-accounts) #accounts-drawer {
   border-radius: 14px;
 }
 
+.balance-net { --c: var(--accent); }
 .balance-available { --c: var(--ok); }
 .balance-hold { --c: var(--savings); }
 .balance-cr { --c: var(--accent); }
@@ -4166,6 +4167,101 @@ body:not(.section-accounts) #accounts-drawer {
 
   #accounts:not([hidden]) {
     height: 100%;
+  }
+}
+
+/* Laptops: Net / Available / Hold sit beside the bank name; the four big tiles are not shown. */
+.balance-strip {
+  display: none;
+}
+
+@media (min-width: 1101px) {
+  .account-fixed .balance-grid {
+    display: none;
+  }
+
+  .account-detail-head .account-title {
+    flex: 0 1 auto;
+    max-width: 24%;
+  }
+
+  /* The tiles never get narrower than their amounts; a long bank name wraps instead. */
+  .balance-strip {
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(max-content, 1fr));
+    gap: 10px;
+  }
+
+  .balance-strip .balance-card {
+    gap: 2px;
+    padding: 9px 12px;
+    border-radius: 12px;
+  }
+
+  .balance-strip .balance-label {
+    font-size: 0.7rem;
+    color: color-mix(in srgb, var(--text) 75%, var(--muted));
+  }
+
+  /* Same size in all three tiles, however long the amount is. */
+  .balance-strip .balance-value,
+  .balance-strip .balance-value.longer {
+    font-size: 1.05rem;
+    color: color-mix(in srgb, var(--c) 55%, var(--text));
+  }
+
+  /* Add Entry is a square as tall as the tiles, with "Add" above "Entry" and no + icon. */
+  .account-detail-head {
+    /* One box around the bank name, the tiles and Add Entry. */
+    gap: 10px;
+    padding: 10px 10px 10px 16px;
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--border));
+    border-radius: 18px;
+  }
+
+  /* Each tile is tinted with its own colour, so it stands out in light and dark mode. */
+  .balance-strip .balance-card {
+    background: color-mix(in srgb, var(--c) 16%, var(--card));
+    border: 1.5px solid color-mix(in srgb, var(--c) 70%, var(--card));
+  }
+
+  .balance-strip .balance-card,
+  #add-entry-btn {
+    height: 64px;
+    align-content: center;
+  }
+
+  #add-entry-btn {
+    width: 64px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 12px;
+  }
+
+  #add-entry-btn span {
+    width: min-content; /* one word per line */
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+  }
+
+  #add-entry-btn svg {
+    display: none;
+  }
+}
+
+/* Narrow laptop windows: the tiles and Add Entry take their own row under the bank name. */
+@media (min-width: 1101px) and (max-width: 1279px) {
+  .account-detail-head {
+    flex-wrap: wrap;
+    padding-left: 10px;
+  }
+
+  .account-detail-head .account-title {
+    flex: 1 0 100%;
+    max-width: none;
   }
 }
 
