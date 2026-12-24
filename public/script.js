@@ -1654,6 +1654,9 @@ const ENTRY_TYPES = {
   RELEASE: { label: "Release", short: "Release", sign: "", className: "release" },
   TR_OUT: { label: "Transfer out", short: "Transfer out", sign: "−", className: "dr", prefix: "To" },
   TR_IN: { label: "Transfer in", short: "Transfer in", sign: "+", className: "cr", prefix: "From" },
+  // Written by the server when old years are deleted: the closing balance carried forward.
+  OPENING: { label: "Opening Balance", short: "Opening Balance", sign: "+", className: "opening", locked: true },
+  OP_HOLD: { label: "Opening Hold", short: "Opening Hold", sign: "", className: "hold", locked: true },
 };
 
 let accountsLoaded = false; // true once the accounts have been fetched for this login
@@ -1798,7 +1801,7 @@ function renderAccounts() {
   });
 
   // Available balance after each entry, worked out from the oldest entry forward.
-  const AVAILABLE_CHANGE = { CR: 1, TR_IN: 1, RELEASE: 1, DR: -1, TR_OUT: -1, HOLD: -1 };
+  const AVAILABLE_CHANGE = { CR: 1, TR_IN: 1, RELEASE: 1, OPENING: 1, DR: -1, TR_OUT: -1, HOLD: -1, OP_HOLD: -1 };
   const balanceAfter = new Map();
   let running = 0;
   [...acc.entries].reverse().forEach((entry) => {
@@ -2430,6 +2433,7 @@ $("filter-form").addEventListener("submit", (event) => {
 
 // ---------- Select and delete filtered transactions ----------
 function entrySelectCell(entry, row) {
+  if (ENTRY_TYPES[entry.kind].locked) return el("td", { className: "select-cell" }); // can't be deleted
   const box = el("input", { type: "checkbox", className: "plan-check", checked: selectedEntryIds.has(entry.id) });
   box.setAttribute("aria-label", `Select ${ENTRY_TYPES[entry.kind].label} ${formatMoney(entry.amount)}, ${showDay(isoDay(new Date(entry.created_at)))}`);
   box.addEventListener("change", () => {
@@ -2546,6 +2550,9 @@ function openEntryDetail(entry, balance) {
   $("detail-warning").hidden = true;
   setDeleteButtons(false);
 
+  // The opening balance can't be edited or deleted.
+  [$("detail-edit"), $("detail-delete"), $("detail-delete-head")].forEach((btn) => (btn.hidden = Boolean(type.locked)));
+
   $("detail-badge").className = "entry-badge " + type.className;
   $("detail-badge").textContent = type.label + (type.short !== type.label ? ` (${type.short})` : "");
   $("detail-type").className = "detail-type entry-amount " + type.className;
@@ -2562,6 +2569,10 @@ function openEntryDetail(entry, balance) {
     ["Date & Time", dateTime],
     ["Balance After", formatMoney(balance)],
   ];
+  if (type.locked) {
+    const year = Number(when.toLocaleDateString("en-US", { year: "numeric", timeZone: "Asia/Kolkata" })) - 1;
+    rows.splice(1, 0, ["Carried Forward", `Closing ${entry.kind === "OP_HOLD" ? "amount on hold" : "balance"} of 31 December ${year}`]);
+  }
   if (type.prefix) {
     const other = entry.counterpart || "A deleted account";
     const isOut = type.prefix === "To";

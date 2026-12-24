@@ -4005,6 +4005,8 @@ body:not(.section-accounts) #accounts-drawer {
 .entry-amount.dr { --c: var(--danger); }
 .entry-badge.hold,
 .entry-amount.hold { --c: var(--savings); }
+.entry-badge.opening,
+.entry-amount.opening,
 .entry-badge.release,
 .entry-amount.release { --c: var(--accent); }
 
