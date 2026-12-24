@@ -3462,7 +3462,65 @@ body:not(.section-accounts) #accounts-drawer {
   display: flex;
   align-items: center;
   gap: 14px;
+  padding: 12px 14px;
   margin-bottom: 16px;
+}
+
+/* The header box is one flat, deep shade of the bank's colour with white text.
+   The same in light and dark mode. */
+.account-fixed .account-detail-head {
+  --bank-c: var(--bank, var(--accent));
+  --head-bg: color-mix(in srgb, var(--bank-c) 62%, #0b1020);
+  --text: #fff;
+  --muted: rgba(255, 255, 255, 0.8);
+  color: var(--text);
+  background: var(--head-bg);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), var(--shadow);
+}
+
+/* Every bank at the same depth, so the white text reads equally well on all of them. */
+@supports (color: oklch(from red l c h)) {
+  .account-fixed .account-detail-head {
+    --head-bg: oklch(from var(--bank-c) 0.47 min(c, 0.15) h);
+  }
+}
+
+.account-detail-head .eyebrow {
+  color: var(--muted);
+}
+
+/* The dot keeps the bank's own colour; the white ring sets it apart from the background. */
+.account-fixed .account-detail-head h1::before {
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* Add Entry is white, so it stands out on every bank's colour (blue got lost on blue banks). */
+.account-detail-head .btn-primary,
+.account-detail-head .btn-primary:hover {
+  color: var(--head-bg);
+  background: #fff;
+  box-shadow: none;
+}
+
+.account-detail-head .btn-primary:hover {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+/* Phones: the View button, see-through. */
+.account-detail-head .btn-secondary {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+
+.account-detail-head .btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.account-detail-head .btn:focus-visible {
+  outline-color: #fff;
 }
 
 .account-title {
@@ -4203,14 +4261,15 @@ body:not(.section-accounts) #accounts-drawer {
 
   .balance-strip .balance-label {
     font-size: 0.7rem;
-    color: color-mix(in srgb, var(--text) 75%, var(--muted));
   }
 
-  /* Same size in all three tiles, however long the amount is. */
+  /* Same size in all three, however long the amount is. */
   .balance-strip .balance-value,
   .balance-strip .balance-value.longer {
-    font-size: 1.05rem;
-    color: color-mix(in srgb, var(--c) 55%, var(--text));
+    font-size: 1.3rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--text);
   }
 
   /* Add Entry is a square as tall as the tiles, with "Add" above "Entry" and no + icon. */
@@ -4218,15 +4277,24 @@ body:not(.section-accounts) #accounts-drawer {
     /* One box around the bank name, the tiles and Add Entry. */
     gap: 10px;
     padding: 10px 10px 10px 16px;
-    background: var(--surface);
-    border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--border));
-    border-radius: 18px;
   }
 
-  /* Each tile is tinted with its own colour, so it stands out in light and dark mode. */
+  /* Crores: all three a step smaller, so the bank name keeps its room. */
+  .balance-strip:has(.longer) .balance-value {
+    font-size: 1.05rem;
+  }
+
+  /* No boxes: the balances sit straight on the colour, set apart by a thin line. */
   .balance-strip .balance-card {
-    background: color-mix(in srgb, var(--c) 16%, var(--card));
-    border: 1.5px solid color-mix(in srgb, var(--c) 70%, var(--card));
+    padding: 0 14px;
+    background: none;
+    border: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 0;
+  }
+
+  .balance-strip:has(.longer) .balance-card {
+    padding: 0 4px 0 12px;
   }
 
   .balance-strip .balance-card,
