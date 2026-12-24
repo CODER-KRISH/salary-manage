@@ -38,6 +38,8 @@
   --ghost-hover-bg: #5f6b82; /* Cancel / Back / Log out: solid neutral fill on hover */
 
   /* Page backdrop (light): pastel version of the black + electric-blue glow. */
+  --on-backdrop: #24356b; /* small text directly on the backdrop */
+  --on-backdrop-shadow: none;
   --backdrop-from: #e4eefb;
   --backdrop-mid: #e4eefb;
   --backdrop-to: #e4eefb;
@@ -80,6 +82,8 @@
     --danger-soft: rgba(255, 107, 107, 0.14);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
     --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.4);
+    --on-backdrop: #f4f7ff;
+    --on-backdrop-shadow: 0 1px 2px rgba(2, 8, 24, 0.55);
     --backdrop-from: #020407;
     --backdrop-mid: #020407;
     --backdrop-to: #020407;
@@ -118,6 +122,8 @@
   --danger-soft: rgba(255, 107, 107, 0.14);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
   --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.4);
+  --on-backdrop: #f4f7ff;
+  --on-backdrop-shadow: 0 1px 2px rgba(2, 8, 24, 0.55);
   --backdrop-from: #020407;
   --backdrop-mid: #020407;
   --backdrop-to: #020407;
@@ -1147,11 +1153,42 @@ input[readonly] {
   font-size: 1.15rem;
 }
 
-/* Entry details header: [Delete Entry] [✕]. The Delete button here is for phones only. */
-.detail-head-actions {
+/* ✕ in the corner of a popup: a bordered square, the same size as the icon buttons beside it. */
+.modal-head .icon-btn {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text) 28%, var(--border));
+  border-radius: 10px;
+}
+
+.modal-head .icon-btn:hover {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  transform: none;
+}
+
+/* Popup header buttons. Add Entry: [✓] [✕]. Entry details: [Edit] [Delete, phones only] [✕]. */
+.modal-head-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
+}
+
+.head-icon-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.head-icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* While saving or deleting, the spinner takes the icon's place. */
+.head-icon-btn.busy svg {
+  display: none;
 }
 
 .detail-delete-head {
@@ -2075,28 +2112,60 @@ input[readonly] {
   height: 18px;
 }
 
-/* Phones: plan name on its own line, then [total] [📅 date] ... [Edit / Delete].
-   The wrappers dissolve so the date can sit beside the total (laptops keep it by the name). */
+.head-income {
+  display: none;
+}
+
+/* Phones: "name • date" on the first line, then [total] [Salary / Other tiles] ... [⋮]. */
 @media (max-width: 600px) {
-  .plan-head {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "name name name" "total date actions";
-    align-items: center;
-    column-gap: 10px;
-    row-gap: 4px;
+  /* On phones this line sits on the blue backdrop, not on a card: navy in light mode,
+     near-white with a thin shadow in dark mode. */
+  .plan-head .eyebrow {
+    gap: 7px;
+    color: var(--on-backdrop);
+    text-shadow: var(--on-backdrop-shadow);
   }
 
-  .plan-head .eyebrow,
-  .plan-head .plan-title-row,
+  .plan-head .plan-created { font-weight: 600; }
+
+  /* The tiles only drop below the total when they don't fit beside it (large amounts, very narrow phones). */
   .plan-head .plan-total {
-    display: contents;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px 10px;
   }
 
-  .plan-head .eyebrow #plan-name { grid-area: name; }
-  .plan-head h1 { grid-area: total; }
-  .plan-head .plan-created { grid-area: date; justify-self: start; }
-  .plan-head .actions { grid-area: actions; }
+  .plan-head .plan-created::before {
+    content: "•";
+    margin-right: 2px;
+  }
+
+  .plan-head .plan-created svg { display: none; }
+
+  .plan-head .head-income {
+    display: flex;
+    gap: 4px;
+  }
+
+  /* Edit / Delete are in the three-dot menu. */
+  .plan-head .actions .btn { display: none; }
+
+  /* Same size as the avatar button in the top bar (34px, the default). */
+  .plan-head .more-btn {
+    background: var(--card);
+  }
+}
+
+/* Common 360px phones: slightly tighter, so both tiles still fit beside the total. */
+@media (max-width: 389px) {
+  .plan-head .plan-title-row { gap: 6px; }
+  .plan-head .plan-total { column-gap: 7px; }
+
+  .plan-head .head-income .income-chip {
+    gap: 4px;
+    padding-inline: 7px;
+    font-size: 0.66rem;
+  }
 }
 
 .plan-total h1 {
@@ -2119,8 +2188,9 @@ input[readonly] {
   padding-right: 18px;
 }
 
-/* Compact pills in the plan cards. */
-.plan-income .income-chip {
+/* Compact pills in the plan cards and the phone header of an open plan. */
+.plan-income .income-chip,
+.head-income .income-chip {
   justify-content: space-between;
   gap: 6px;
   padding: 1px 9px;
@@ -2634,7 +2704,6 @@ tfoot .num {
     border-radius: 10px;
   }
 
-  /* Edit / Delete become small icon buttons, still on the total's centre line. */
   .plan-title-row {
     gap: 10px;
   }
@@ -2647,7 +2716,7 @@ tfoot .num {
     padding: 4px 16px 16px;
   }
 
-  /* Editor Cancel / Save: icon buttons in the title row, like Edit / Delete. */
+  /* Editor Cancel / Save: icon buttons in the title row. */
   .editor-head .actions .btn {
     width: 38px;
     height: 38px;
@@ -2746,7 +2815,7 @@ tfoot .num {
     display: none;
   }
 
-  /* Date beside the total: calendar icon + date; the "Created" word goes to save room. */
+  /* Date beside the plan name: the "Created" word goes to save room. */
   .created-word {
     display: none;
   }
@@ -4465,19 +4534,6 @@ body:not(.section-accounts) #accounts-drawer {
   /* Icon only: a trash can, solid red once armed ("Yes, Delete"). */
   .detail-delete-head {
     display: inline-flex;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-  }
-
-  .detail-delete-head svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  /* While deleting, the spinner takes the icon's place. */
-  .detail-delete-head.busy svg {
-    display: none;
   }
 
   .detail-actions {
