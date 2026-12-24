@@ -9,7 +9,7 @@ import os
 import re
 import secrets
 import unicodedata
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 from pathlib import Path
@@ -793,8 +793,9 @@ def import_samples():
 # ---------- Bank accounts (always scoped to the logged-in user) ----------
 # Every credit, debit, hold and release is entered by hand; nothing is generated from plans.
 # Balances are computed from the entries, so they always match the recorded history:
-#   on hold = HOLD - RELEASE,  credits = CR + TR_IN,  debits = DR + TR_OUT,
+#   on hold = HOLD + OP_HOLD - RELEASE,  credits = CR + TR_IN + OPENING,  debits = DR + TR_OUT,
 #   available = credits - debits - on hold.
+# OPENING / OP_HOLD stand in for the deleted years (see carry_forward).
 # A transfer between two of the user's accounts is a TR_OUT / TR_IN pair.
 
 MAX_ACCOUNT_NAME = 60
@@ -803,14 +804,19 @@ PAISA = Decimal("0.01")
 MAX_ENTRY_AMOUNT = Decimal("1000000000")  # amounts are rupees with up to 2 decimals (paise)
 MAX_BULK_DELETE = 5000
 ENTRY_KINDS = {"CR", "DR", "HOLD", "RELEASE"}
+OPENING_KINDS = {"OPENING", "OP_HOLD"}  # written by carry_forward only; can't be edited or deleted
+OPENING_LOCKED = "The opening balance is carried forward from earlier years and can't be changed or deleted."
+YEARS_KEPT = 2  # this year and the previous one
+INDIA = timezone(timedelta(hours=5, minutes=30))  # years start at midnight India time
 
 BALANCES_SQL = """
     SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'CR'), 0)::numeric(14,2) AS credits,
            COALESCE(SUM(amount) FILTER (WHERE kind = 'DR'), 0)::numeric(14,2) AS debits,
-           COALESCE(SUM(amount) FILTER (WHERE kind = 'HOLD'), 0)::numeric(14,2) AS held,
+           COALESCE(SUM(amount) FILTER (WHERE kind IN ('HOLD', 'OP_HOLD')), 0)::numeric(14,2) AS held,
            COALESCE(SUM(amount) FILTER (WHERE kind = 'RELEASE'), 0)::numeric(14,2) AS released,
            COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_IN'), 0)::numeric(14,2) AS transfers_in,
-           COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_OUT'), 0)::numeric(14,2) AS transfers_out
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'TR_OUT'), 0)::numeric(14,2) AS transfers_out,
+           COALESCE(SUM(amount) FILTER (WHERE kind = 'OPENING'), 0)::numeric(14,2) AS opening
       FROM bank_entries WHERE account_id = %s"""
 
 
@@ -842,8 +848,8 @@ def rupees(amount):
 def balances(db, account_id):
     row = db.execute(BALANCES_SQL, (account_id,)).fetchone()
     on_hold = row["held"] - row["released"]
-    # Total credits / debits count every rupee in and out, transfers included.
-    credits = row["credits"] + row["transfers_in"]
+    # Total credits / debits count every rupee in and out, transfers and the opening balance included.
+    credits = row["credits"] + row["transfers_in"] + row["opening"]
     debits = row["debits"] + row["transfers_out"]
     return {
         "available": credits - debits - on_hold,
@@ -873,6 +879,40 @@ def owned_account(db, account_id, lock=False):
     return row
 
 
+def first_kept_moment(now=None):
+    """Midnight (India time) on 1 January of the oldest year that is kept."""
+    year = (now or datetime.now(INDIA)).astimezone(INDIA).year
+    return datetime(year - YEARS_KEPT + 1, 1, 1, tzinfo=INDIA)
+
+
+def carry_forward(db, user_id, now=None):
+    """Delete the user's bank entries older than the kept years and replace them, per account, by an
+    opening balance, so every balance stays the same. Runs whenever accounts are loaded; it only
+    finds something to do on the first visit of a new year."""
+    cutoff = first_kept_moment(now)
+    old_accounts = """SELECT a.id FROM bank_accounts a WHERE a.user_id = %s AND EXISTS
+                        (SELECT 1 FROM bank_entries e WHERE e.account_id = a.id AND e.created_at < %s)"""
+    if db.execute(old_accounts + " LIMIT 1", (user_id, cutoff)).fetchone() is None:
+        return
+    with db.transaction():
+        # All accounts at once (both halves of a transfer go together), locked in id order like
+        # transfers. A second request waits here and then finds nothing left to carry.
+        db.execute("SELECT id FROM bank_accounts WHERE user_id = %s ORDER BY id FOR UPDATE", (user_id,)).fetchall()
+        for account in db.execute(old_accounts, (user_id, cutoff)).fetchall():
+            deleted = db.execute(
+                "DELETE FROM bank_entries WHERE account_id = %s AND created_at < %s RETURNING kind, amount",
+                (account["id"], cutoff),
+            ).fetchall()
+            on_hold = sum(HOLD_CHANGE.get(e["kind"], 0) * e["amount"] for e in deleted)
+            net = sum(AVAILABLE_CHANGE[e["kind"]] * e["amount"] for e in deleted) + on_hold
+            for kind, amount in (("OPENING", net), ("OP_HOLD", on_hold)):
+                if amount:
+                    db.execute(
+                        "INSERT INTO bank_entries (account_id, kind, amount, created_at) VALUES (%s, %s, %s, %s)",
+                        (account["id"], kind, amount, cutoff),
+                    )
+
+
 def account_json(db, row):
     return {"id": row["id"], "name": row["name"], "created_at": row["created_at"].isoformat(),
             **money_json(balances(db, row["id"]))}
@@ -891,6 +931,7 @@ def clean_account_name(value):
 @login_required
 def list_accounts():
     db = get_db()
+    carry_forward(db, session["user_id"])
     rows = db.execute(
         "SELECT id, name, created_at FROM bank_accounts WHERE user_id = %s ORDER BY created_at, id",
         (session["user_id"],),
@@ -922,6 +963,7 @@ def create_account():
 @login_required
 def get_account(account_id):
     db = get_db()
+    carry_forward(db, session["user_id"])
     account = account_json(db, owned_account(db, account_id))
     entries = db.execute(
         """SELECT e.id, e.kind, e.amount, e.created_at, c.name AS counterpart
@@ -991,8 +1033,9 @@ def transfer(account_id):
 
 
 # How each kind of entry changes the available balance and the amount on hold.
-AVAILABLE_CHANGE = {"CR": 1, "TR_IN": 1, "RELEASE": 1, "DR": -1, "TR_OUT": -1, "HOLD": -1}
-HOLD_CHANGE = {"HOLD": 1, "RELEASE": -1}
+AVAILABLE_CHANGE = {"CR": 1, "TR_IN": 1, "RELEASE": 1, "OPENING": 1,
+                    "DR": -1, "TR_OUT": -1, "HOLD": -1, "OP_HOLD": -1}
+HOLD_CHANGE = {"HOLD": 1, "OP_HOLD": 1, "RELEASE": -1}
 
 
 def history_stays_valid(db, account_id, removed_ids=()):
@@ -1018,7 +1061,7 @@ def remove_entries(account_id, entry_ids):
     Ids that are not on this account are ignored; 404 if none are left."""
     db = get_db()
     owned_account(db, account_id)
-    find = """SELECT e.id, p.id AS pair_id, p.account_id AS pair_account
+    find = """SELECT e.id, e.kind, p.id AS pair_id, p.account_id AS pair_account
                 FROM bank_entries e LEFT JOIN bank_entries p ON p.id = e.pair_id
                WHERE e.account_id = %s AND e.id = ANY(%s)"""
     with db.transaction():
@@ -1030,6 +1073,8 @@ def remove_entries(account_id, entry_ids):
         rows = db.execute(find, (account_id, entry_ids)).fetchall()
         if not rows:
             raise ApiError("Entry not found.", 404)
+        if any(row["kind"] in OPENING_KINDS for row in rows):
+            raise ApiError(OPENING_LOCKED, 409)
         ids = {row["id"] for row in rows} | {row["pair_id"] for row in rows if row["pair_id"]}
         for acc_id in sorted(affected):
             if not history_stays_valid(db, acc_id, ids):
@@ -1064,6 +1109,8 @@ def update_entry(account_id, entry_id):
         ).fetchone()
         if row is None:
             raise ApiError("Entry not found.", 404)
+        if row["kind"] in OPENING_KINDS:
+            raise ApiError(OPENING_LOCKED, 409)
         if row["kind"] in ENTRY_KINDS:
             if kind not in ENTRY_KINDS:
                 raise ApiError("Choose Credit, Debit, Hold or Release.")

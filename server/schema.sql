@@ -114,7 +114,9 @@ CREATE INDEX IF NOT EXISTS bank_entries_account_id_idx ON bank_entries (account_
 ALTER TABLE bank_entries ADD COLUMN IF NOT EXISTS counterpart_id INTEGER REFERENCES bank_accounts (id) ON DELETE SET NULL;
 ALTER TABLE bank_entries DROP CONSTRAINT IF EXISTS bank_entries_kind_check;
 ALTER TABLE bank_entries ADD CONSTRAINT bank_entries_kind_check
-  CHECK (kind IN ('CR', 'DR', 'HOLD', 'RELEASE', 'TR_OUT', 'TR_IN'));
+  CHECK (kind IN ('CR', 'DR', 'HOLD', 'RELEASE', 'TR_OUT', 'TR_IN', 'OPENING', 'OP_HOLD'));
+-- OPENING / OP_HOLD: written by the server when old years are deleted (see carry_forward in app.py).
+-- They hold the closing net balance and the amount on hold of the deleted years.
 
 -- The two halves of a transfer point at each other, so deleting one deletes the other.
 -- Transfers made before this column existed are paired up once: same accounts (swapped),

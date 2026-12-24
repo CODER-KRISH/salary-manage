@@ -28,6 +28,10 @@ Each user logs in with a username and password and only sees their own plans, wh
   Debit includes transfers out). While a filter is on, every transaction has a checkbox: tick some
   (or all, in the table header) and click **Delete** to remove them in one go.
   It is all or nothing: if any balance would go below ₹0 at some point, nothing is deleted
+- Bank transactions are kept for this year and the previous one. On the first visit of a new year (India time)
+  older ones are **deleted permanently** and each account gets a locked **Opening Balance** (and **Opening Hold**, if money
+  was on hold) dated 1 January of the oldest kept year, so no balance changes. Example: in 2027, all of 2025 is
+  replaced by its closing balance. Plans are never deleted. Back up the database before 31 December to keep the old year
   Phones: the four balances open with the **View** button, so the transactions get the screen
   Desktop: **Plans** / **Accounts** links in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
 - Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
