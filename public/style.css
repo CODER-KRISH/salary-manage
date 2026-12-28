@@ -3317,32 +3317,19 @@ body:not(.section-accounts) #accounts-drawer {
   height: 16px;
 }
 
-/* Account card in the list: [● name] / available balance / on hold, like a plan card. */
+/* Account card in the list: name / available balance / on hold, like a plan card. */
 .account-item {
   grid-template-columns: minmax(0, 1fr);
   row-gap: 1px;
 }
 
 .account-item-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   min-width: 0;
   overflow: hidden;
   font-size: 0.86rem;
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-/* The bank's colour (same as in the plan breakdown). */
-.account-item-name::before {
-  content: "";
-  flex-shrink: 0;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--bank, var(--accent));
 }
 
 .account-item .account-item-name { grid-column: 1; grid-row: 1; }
@@ -3491,11 +3478,6 @@ body:not(.section-accounts) #accounts-drawer {
   color: var(--muted);
 }
 
-/* The dot keeps the bank's own colour; the white ring sets it apart from the background. */
-.account-fixed .account-detail-head h1::before {
-  box-shadow: 0 0 0 2px #fff;
-}
-
 /* Add Entry is white, so it stands out on every bank's colour (blue got lost on blue banks). */
 .account-detail-head .btn-primary,
 .account-detail-head .btn-primary:hover {
@@ -3533,21 +3515,9 @@ body:not(.section-accounts) #accounts-drawer {
 }
 
 .account-detail-head h1 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin: 2px 0 0;
   font-size: 1.35rem;
   overflow-wrap: anywhere;
-}
-
-.account-detail-head h1::before {
-  content: "";
-  flex-shrink: 0;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--bank, var(--accent));
 }
 
 .balance-grid {
@@ -3990,7 +3960,7 @@ body:not(.section-accounts) #accounts-drawer {
 }
 
 /* Small screens: the popup scrolls, but Clear / Show stay in reach at its bottom edge. */
-@media (max-width: 600px), (max-height: 600px) {
+@media (max-width: 600px), (max-height: 420px) {
   .filter-modal {
     padding-bottom: 0;
   }
@@ -4724,5 +4694,175 @@ body:not(.section-accounts) #accounts-drawer {
 
   .entries-table .entry-balance {
     font-size: 0.64rem;
+  }
+}
+
+/* ---------- Popups on laptops: everything fits, nothing scrolls ----------
+   The long popups are wider with their fields side by side; on short screens (small laptops,
+   display scaling, browser bars) all popups get tighter in two steps. */
+@media (min-width: 601px) {
+  .modal {
+    max-height: calc(100dvh - 16px);
+  }
+
+  #entry-dialog,
+  #detail-dialog,
+  #forgot-dialog,
+  #password-dialog,
+  #recovery-dialog,
+  #new-code-dialog {
+    width: min(600px, calc(100% - 32px));
+  }
+
+  /* New password | Confirm */
+  #forgot-step2 .fields,
+  #pw-step2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  /* Code accepted: "Enter the recovery code ..." has done its job. */
+  #forgot-step1:disabled .muted {
+    display: none;
+  }
+
+  /* First Name | Last Name | Username */
+  #forgot-step2 .found-account {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+  }
+
+  #forgot-step2 .found-account .wide {
+    grid-column: auto;
+  }
+
+  /* Entry details: two per row; an odd one out takes the full width. */
+  .entry-details .wide {
+    grid-column: auto;
+  }
+
+  .entry-details .wide:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* Add Entry: To Account | Amount (Amount takes the full width when it is not a transfer). */
+  #entry-form .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  #entry-form .fields > * {
+    grid-column: 1 / -1;
+  }
+
+  #transfer-to-field:not([hidden]),
+  #transfer-to-field:not([hidden]) + label {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 601px) and (max-height: 800px) {
+  .modal {
+    padding: 18px 20px;
+    border-radius: 20px;
+  }
+
+  .modal .stack {
+    gap: 12px;
+  }
+
+  .modal .kind-tile {
+    padding: 9px 12px;
+  }
+
+  .modal .detail-hero {
+    padding: 10px 14px;
+  }
+
+  .modal .entry-details {
+    gap: 8px;
+  }
+
+  .modal .entry-details div {
+    padding: 7px 12px;
+  }
+
+  .modal .bulk-summary {
+    gap: 6px;
+    padding: 10px 14px;
+  }
+
+  .modal .cal-days {
+    grid-template-rows: repeat(6, 32px);
+  }
+}
+
+@media (min-width: 601px) and (max-height: 600px) {
+  .modal {
+    padding: 12px 16px;
+  }
+
+  .modal .stack {
+    gap: 8px;
+  }
+
+  .modal label {
+    gap: 4px;
+  }
+
+  .modal input:not([type="checkbox"], [type="radio"]),
+  .modal select {
+    padding-block: 7px;
+  }
+
+  .modal .actions .btn {
+    padding-block: 7px;
+  }
+
+  .modal .kind-tile {
+    gap: 0;
+    padding: 6px 12px;
+  }
+
+  .modal .notice,
+  .modal .note,
+  .modal .form-error,
+  .modal .form-success {
+    padding: 7px 12px;
+    font-size: 0.84rem;
+  }
+
+  .modal .code-box {
+    padding: 10px 12px;
+  }
+
+  .modal .detail-hero {
+    padding: 6px 12px;
+  }
+
+  .modal .detail-amount {
+    font-size: 1.25rem;
+  }
+
+  .modal .found-account div {
+    padding: 6px 12px;
+  }
+
+  .modal .entry-details {
+    gap: 6px;
+  }
+
+  .modal .entry-details div {
+    padding: 4px 12px;
+  }
+
+  .modal .calendar {
+    padding: 8px 12px;
+  }
+
+  .modal .cal-days {
+    grid-template-rows: repeat(6, 28px);
   }
 }
