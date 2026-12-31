@@ -401,11 +401,18 @@
                     <strong class="balance-value" id="strip-clear"></strong>
                   </div>
                 </div>
-                <!-- Phones only: opens the three balances in a popup -->
-                <button type="button" class="btn btn-secondary btn-sm" id="view-balances-btn" aria-haspopup="dialog">View</button>
-                <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn" title="Add Entry" aria-label="Add Entry">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                  <span>Add Entry</span>
+                <!-- Laptops: one above the other. Tablets: side by side. Phones: in the three-dot menu -->
+                <div class="head-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn" title="Add Entry" aria-label="Add Entry">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    <span>Add Entry</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="rename-account-btn" title="Rename Bank Account" aria-label="Rename Bank Account">Rename</button>
+                </div>
+                <!-- Phones: three dots with Add Entry / Show Balances / Rename Bank instead of the buttons -->
+                <button type="button" class="more-btn" id="account-more-btn" title="Account Options" aria-label="Account Options"
+                  aria-haspopup="menu" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
                 </button>
               </div>
               <!-- Tablets: shown here. Phones: script.js moves this into #balances-dialog. Laptops: hidden -->
@@ -726,14 +733,14 @@
       <fieldset class="fields stack">
         <label>Account Name
           <input name="name" maxlength="60" placeholder="e.g. HDFC Salary Account" required>
-          <span class="hint">A new account starts at ₹0. Add a credit to set its balance.</span>
+          <span class="hint" id="account-hint">A new account starts at ₹0. Add a credit to set its balance.</span>
         </label>
       </fieldset>
       <p class="form-error" hidden></p>
       <p class="form-success" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">Add Account</button>
+        <button type="submit" class="btn btn-primary" id="account-submit">Add Account</button>
       </div>
     </form>
   </dialog>

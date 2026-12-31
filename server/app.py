@@ -961,6 +961,25 @@ def create_account():
     return jsonify(account_json(db, row)), 201
 
 
+@app.put("/api/accounts/<int:account_id>")
+@login_required
+def rename_account(account_id):
+    """Change the account's name; its entries and balances stay as they are."""
+    name = clean_account_name(json_body().get("name"))
+    db = get_db()
+    try:
+        row = db.execute(
+            """UPDATE bank_accounts SET name = %s WHERE id = %s AND user_id = %s
+               RETURNING id, name, created_at""",
+            (name, account_id, session["user_id"]),
+        ).fetchone()
+    except errors.UniqueViolation:
+        raise ApiError(f'You already have an account called "{name}".', 409) from None
+    if row is None:
+        raise ApiError("Bank account not found.", 404)
+    return jsonify(account_json(db, row))
+
+
 @app.get("/api/accounts/<int:account_id>")
 @login_required
 def get_account(account_id):
@@ -1179,4 +1198,4 @@ def security_headers(response):
 
 if __name__ == "__main__":
     init_db()
-    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)), debug=os.environ.get("FLASK_DEBUG") == "1")
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=os.environ.get("FLASK_DEBUG") == "1")
