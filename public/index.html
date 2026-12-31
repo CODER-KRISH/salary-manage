@@ -383,6 +383,8 @@
                 <div class="account-title">
                   <p class="eyebrow">Bank Account</p>
                   <h1 id="account-name"></h1>
+                  <!-- Phones only, instead of the "Bank Account" line above the name -->
+                  <p class="head-available"><span>Available Balance</span> <strong id="head-available"></strong></p>
                 </div>
                 <!-- Laptops only: three compact tiles beside the name, instead of #balance-grid -->
                 <div class="balance-strip">
@@ -390,16 +392,16 @@
                     <span class="balance-label">Available Balance</span>
                     <strong class="balance-value" id="strip-available"></strong>
                   </div>
-                  <div class="balance-card balance-net">
-                    <span class="balance-label">Net Balance</span>
-                    <strong class="balance-value" id="strip-net"></strong>
-                  </div>
                   <div class="balance-card balance-hold">
                     <span class="balance-label">Hold Amount</span>
                     <strong class="balance-value" id="strip-hold"></strong>
                   </div>
+                  <div class="balance-card balance-clear">
+                    <span class="balance-label">Clear Balance</span>
+                    <strong class="balance-value" id="strip-clear"></strong>
+                  </div>
                 </div>
-                <!-- Phones only: opens the four balances in a popup -->
+                <!-- Phones only: opens the three balances in a popup -->
                 <button type="button" class="btn btn-secondary btn-sm" id="view-balances-btn" aria-haspopup="dialog">View</button>
                 <button type="button" class="btn btn-primary btn-sm" id="add-entry-btn" title="Add Entry" aria-label="Add Entry">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -416,13 +418,9 @@
                   <span class="balance-label"><span class="desktop-label">On-Hold Amount</span><span class="phone-label">On Hold</span></span>
                   <strong class="balance-value" id="bal-hold"></strong>
                 </div>
-                <div class="balance-card balance-cr">
-                  <span class="balance-label">Total Credits</span>
-                  <strong class="balance-value" id="bal-cr"></strong>
-                </div>
-                <div class="balance-card balance-dr">
-                  <span class="balance-label">Total Debits</span>
-                  <strong class="balance-value" id="bal-dr"></strong>
+                <div class="balance-card balance-clear">
+                  <span class="balance-label">Clear Balance</span>
+                  <strong class="balance-value" id="bal-clear"></strong>
                 </div>
               </div>
               <!-- [Transactions] ......... [Delete (n)] [Filter]; the filters in use sit on a line below -->
@@ -761,7 +759,7 @@
           <label class="kind-tile hold"><input type="radio" name="kind" value="HOLD">
             <strong>Place Hold</strong><span>Set money aside</span></label>
           <label class="kind-tile release"><input type="radio" name="kind" value="RELEASE">
-            <strong>Release Hold</strong><span>Make it available again</span></label>
+            <strong>Release Hold</strong><span>Make it usable again</span></label>
           <!-- Only when the user has more than one account -->
           <label class="kind-tile transfer" id="transfer-tile" hidden><input type="radio" name="kind" value="TRANSFER">
             <strong>⇄ Transfer</strong><span>Move money to another of your accounts</span></label>
@@ -813,7 +811,7 @@
     </form>
   </dialog>
 
-  <!-- Phones: the account's balances (the four tiles are moved in here by script.js) -->
+  <!-- Phones: the account's balances (the three tiles are moved in here by script.js) -->
   <dialog id="balances-dialog" class="modal" aria-labelledby="balances-title">
     <div class="modal-head">
       <h2 id="balances-title" tabindex="-1"></h2>

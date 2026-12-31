@@ -3514,6 +3514,11 @@ body:not(.section-accounts) #accounts-drawer {
   flex-shrink: 0;
 }
 
+/* Phones only (see max-width: 600px). */
+.head-available {
+  display: none;
+}
+
 .account-detail-head h1 {
   margin: 2px 0 0;
   font-size: 1.35rem;
@@ -3522,9 +3527,14 @@ body:not(.section-accounts) #accounts-drawer {
 
 .balance-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 16px;
+}
+
+/* The clear balance has a row of its own. */
+.balance-grid .balance-clear {
+  grid-column: 1 / -1;
 }
 
 .balance-card {
@@ -3538,11 +3548,9 @@ body:not(.section-accounts) #accounts-drawer {
   border-radius: 14px;
 }
 
-.balance-net { --c: var(--accent); }
 .balance-available { --c: var(--ok); }
 .balance-hold { --c: var(--savings); }
-.balance-cr { --c: var(--accent); }
-.balance-dr { --c: var(--danger); }
+.balance-clear { --c: var(--accent); }
 
 /* "On-Hold Amount" on laptops, "On Hold" on phones. */
 .balance-label .phone-label {
@@ -4138,7 +4146,7 @@ body:not(.section-accounts) #accounts-drawer {
   background: var(--danger-soft);
 }
 
-/* Available balance right after the entry, in small text under its amount. */
+/* Clear balance right after the entry, in small text under its amount. */
 .entry-balance {
   display: block;
   margin-top: 3px;
@@ -4200,7 +4208,7 @@ body:not(.section-accounts) #accounts-drawer {
   }
 }
 
-/* Laptops: Net / Available / Hold sit beside the bank name; the four big tiles are not shown. */
+/* Laptops: Available / Hold / Clear sit beside the bank name; the three big tiles are not shown. */
 .balance-strip {
   display: none;
 }
@@ -4302,13 +4310,6 @@ body:not(.section-accounts) #accounts-drawer {
   .account-detail-head .account-title {
     flex: 1 0 100%;
     max-width: none;
-  }
-}
-
-/* Tablet and smaller: two balances per row. */
-@media (max-width: 1100px) {
-  .balance-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -4446,7 +4447,34 @@ body:not(.section-accounts) #accounts-drawer {
   }
 
   .account-detail-head h1 {
+    margin-top: 0;
     font-size: 1.15rem;
+  }
+
+  /* Bank name on top, the available balance below it. */
+  .account-title .eyebrow {
+    display: none;
+  }
+
+  .head-available {
+    display: grid;
+    gap: 1px;
+    margin: 6px 0 0;
+  }
+
+  .head-available span {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  .head-available strong {
+    font-size: clamp(0.8rem, 4.4vw, 1.05rem); /* one line on narrow phones too */
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .head-available strong.longer {
+    font-size: clamp(0.7rem, 3.7vw, 0.95rem);
   }
 
   .balance-grid {
@@ -4505,6 +4533,14 @@ body:not(.section-accounts) #accounts-drawer {
   .entry-time,
   .entry-balance {
     font-size: 0.7rem;
+  }
+
+  .entries-table .entry-balance {
+    white-space: normal; /* crores: "Bal" goes above its amount when there is no room */
+  }
+
+  .entry-balance span {
+    white-space: nowrap;
   }
 
   .balance-label .desktop-label {
