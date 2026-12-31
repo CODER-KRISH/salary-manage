@@ -1872,7 +1872,7 @@ function renderAccounts() {
   updateEntrySelection();
 }
 
-// Phones: the three balances sit in a popup behind the View button, so the transactions get the
+// Phones: the three balances sit in a popup behind Show Balances in the three-dot menu, so the transactions get the
 // screen. Wider screens: on the page, above the transactions.
 const balancesDialog = $("balances-dialog");
 
@@ -1886,23 +1886,42 @@ function placeBalances() {
 phoneQuery.addEventListener("change", placeBalances);
 placeBalances();
 
-$("view-balances-btn").addEventListener("click", () => {
+function showBalances() {
   $("balances-title").textContent = currentAccount.name;
   balancesDialog.showModal();
   $("balances-title").focus();
-});
+}
+
+// Phones: the account's three-dot menu, instead of the Add Entry and Rename buttons.
+$("account-more-btn").addEventListener("click", () =>
+  openPopMenu($("account-more-btn"), [
+    { label: "Add Entry", icon: PLUS_SVG, action: () => openEntryDialog() },
+    { label: "Show Balances", icon: EYE_SVG, action: showBalances },
+    { label: "Rename Bank", icon: EDIT_SVG, action: () => openAccountDialog(currentAccount) },
+  ])
+);
 
 // Add account
 const accountDialog = $("account-dialog");
 const entryDialog = $("entry-dialog");
 
-function openAccountDialog() {
-  openDialog(accountDialog);
+// The same popup adds an account and renames one (Rename in the account header).
+let renamingAccount = null; // the account being renamed, null when adding
+
+function openAccountDialog(account = null) {
+  renamingAccount = account;
+  openDialog(accountDialog, (form) => {
+    $("account-dialog-title").textContent = account ? "Rename Bank Account" : "Add Bank Account";
+    $("account-submit").textContent = account ? "Save" : "Add Account";
+    $("account-hint").hidden = Boolean(account);
+    if (account) form.name.value = account.name;
+  });
 }
 
-$("add-account-btn").addEventListener("click", openAccountDialog);
-$("empty-add-account-btn").addEventListener("click", openAccountDialog);
-$("list-add-account-btn").addEventListener("click", openAccountDialog);
+["add-account-btn", "empty-add-account-btn", "list-add-account-btn"].forEach((id) =>
+  $(id).addEventListener("click", () => openAccountDialog())
+);
+$("rename-account-btn").addEventListener("click", () => openAccountDialog(currentAccount));
 $("nav-accounts").addEventListener("click", () => openAccounts());
 $("nav-plans").addEventListener("click", backToPlans);
 
@@ -1958,12 +1977,16 @@ $("account-form").addEventListener("submit", async (event) => {
   const form = event.target;
   setError(form, "");
   try {
+    const renaming = renamingAccount;
     const account = await withBusy(form, () =>
-      api("/api/accounts", { method: "POST", body: JSON.stringify({ name: form.name.value.trim() }) })
+      api(renaming ? `/api/accounts/${renaming.id}` : "/api/accounts", {
+        method: renaming ? "PUT" : "POST",
+        body: JSON.stringify({ name: form.name.value.trim() }),
+      })
     );
     accountDialog.close();
     closeDrawer();
-    toast(`Account “${account.name}” added.`);
+    toast(renaming ? `Account renamed to “${account.name}”.` : `Account “${account.name}” added.`);
     await loadAccounts(account.id);
   } catch (err) {
     setError(form, err.message);

@@ -32,7 +32,8 @@ Each user logs in with a username and password and only sees their own plans, wh
   older ones are **deleted permanently** and each account gets a locked **Opening Balance** (and **Opening Hold**, if money
   was on hold) dated 1 January of the oldest kept year, so no balance changes. Example: in 2027, all of 2025 is
   replaced by its closing balance. Plans are never deleted. Back up the database before 31 December to keep the old year
-  Phones: the header shows the Available Balance; all three open with the **View** button, so the transactions get the screen
+  Phones: the header shows the Available Balance; its **⋮** menu has **Add Entry**, **Show Balances** (all three) and **Rename Bank**, so the transactions get the screen
+  Laptops and tablets: **Add Entry** and **Rename** are buttons in the account's header
   Desktop: **Plans** / **Accounts** links in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
 - Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
 - Compact phone layout: plans shown as salary chips, plan date next to the plan name
@@ -245,7 +246,7 @@ There is no automated test suite yet. After starting the app, go through this ch
 13. Add a second account: both appear in the list on the left; click one to show it on the right.
     Its name, balances, **Add Entry** and the **Transactions** heading stay put; only the entries scroll.
     The search button at the top of the list filters accounts by name or balance. **Plans** in the header
-    (phones: the **Plans** tab) returns to your plans. On phones **Add Entry** is just a **+** button.
+    (phones: the **Plans** tab) returns to your plans. On phones **Add Entry** is in the **⋮** menu of the bank's header.
 14. Click **Add Entry**, pick a type tile and enter an amount:
     **+ Credit (CR)** ₹10,000 → Available ₹10,000, Clear ₹10,000.
     **− Debit (DR)** ₹2,000 → Available ₹8,000, Clear ₹8,000.
@@ -331,6 +332,7 @@ password protection. Afterwards, put the new password in `DATABASE_URL` in `serv
 | POST | `/api/plans/samples` | Import the example plan (₹14,800, dated 01-01-2026) unless it already exists |
 | GET / POST | `/api/accounts` | List the user's bank accounts with balances / add one: `{"name": "HDFC Salary"}` (starts at ₹0) |
 | GET | `/api/accounts/<id>` | One account: balances (`available`, `on_hold`, `clear`, `credits`, `debits`) and its entries, newest first |
+| PUT | `/api/accounts/<id>` | Rename the account: `{"name": "HDFC Salary"}`. Refused (409) if another of the user's accounts has that name |
 | POST | `/api/accounts/<id>/transfer` | Move money to another of the user's accounts: `{"to_account_id": 2, "amount": 5000}`; refused above the clear balance. Stored as a `TR_OUT` / `TR_IN` entry pair |
 | PUT | `/api/accounts/<id>/entries/<entry_id>` | Edit an entry: `{"kind": "CR", "amount": 500}`. A transfer keeps its kind and changes in both accounts. Refused (409) if any balance would go below ₹0 in the history |
 | DELETE | `/api/accounts/<id>/entries/<entry_id>` | Delete an entry (a transfer together with its other half). Refused (409) if any balance would go below ₹0 in the history |

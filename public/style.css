@@ -3490,17 +3490,40 @@ body:not(.section-accounts) #accounts-drawer {
   background: rgba(255, 255, 255, 0.88);
 }
 
-/* Phones: the View button, see-through. */
-.account-detail-head .btn-secondary {
+/* Add Entry (white) and Rename (see-through). */
+.head-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.account-detail-head .btn-secondary,
+.account-detail-head .btn-secondary:hover {
   color: #fff;
-  background: rgba(255, 255, 255, 0.16);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.45);
   box-shadow: none;
 }
 
 .account-detail-head .btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Phones: the three dots in the top right corner, see-through. */
+.account-detail-head .more-btn {
+  flex-shrink: 0;
+  align-self: flex-start;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border: 0;
+}
+
+.account-detail-head .more-btn:hover,
+.account-detail-head .more-btn[aria-expanded="true"] {
   background: rgba(255, 255, 255, 0.26);
 }
 
+.account-detail-head .more-btn:focus-visible,
 .account-detail-head .btn:focus-visible {
   outline-color: #fff;
 }
@@ -3601,11 +3624,6 @@ body:not(.section-accounts) #accounts-drawer {
 
 .card .entries-title {
   margin: 0;
-}
-
-/* Phones only (see max-width: 600px). */
-#view-balances-btn {
-  display: none;
 }
 
 #balances-title {
@@ -4250,7 +4268,6 @@ body:not(.section-accounts) #accounts-drawer {
     color: var(--text);
   }
 
-  /* Add Entry is a square as tall as the tiles, with "Add" above "Entry" and no + icon. */
   .account-detail-head {
     /* One box around the bank name, the tiles and Add Entry. */
     gap: 10px;
@@ -4275,24 +4292,25 @@ body:not(.section-accounts) #accounts-drawer {
     padding: 0 4px 0 12px;
   }
 
-  .balance-strip .balance-card,
-  #add-entry-btn {
+  .balance-strip .balance-card {
     height: 64px;
     align-content: center;
   }
 
-  #add-entry-btn {
-    width: 64px;
-    padding: 0;
-    justify-content: center;
-    border-radius: 12px;
+  /* Add Entry above Rename, together as tall as the tiles; no + icon. */
+  .head-actions {
+    flex-direction: column;
+    gap: 4px;
   }
 
-  #add-entry-btn span {
-    width: min-content; /* one word per line */
-    line-height: 1.25;
-    text-align: center;
-    white-space: normal;
+  .head-actions .btn {
+    justify-content: center;
+    height: 30px;
+    min-height: 0;
+    padding: 0 10px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    border-radius: 9px;
   }
 
   #add-entry-btn svg {
@@ -4370,27 +4388,17 @@ body:not(.section-accounts) #accounts-drawer {
     outline-offset: 2px;
   }
 
-  /* Add Entry: just the +, the same size and shape as the avatar in the top bar (34px). */
-  #add-entry-btn {
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border-radius: 10px;
+  /* Add Entry and Rename are in the header's three-dot menu. */
+  .head-actions {
+    display: none;
   }
 
-  #add-entry-btn span,
   #entries-delete-btn span,
   #entries-filter-btn span {
     display: none;
   }
 
-  #view-balances-btn {
-    display: inline-flex;
-    height: 34px;
-    padding: 0 14px;
-  }
-
-  /* Delete and Filter: icon only, the same square as the + button. */
+  /* Delete and Filter: icon only. */
   #entries-delete-btn,
   #entries-filter-btn {
     width: 34px;
@@ -4419,11 +4427,6 @@ body:not(.section-accounts) #accounts-drawer {
   #balances-dialog .balance-value {
     flex-shrink: 0; /* never cut the amount; the label wraps instead */
     font-size: 1.05rem;
-  }
-
-  #add-entry-btn svg {
-    width: 16px;
-    height: 16px;
   }
 
   /* Accounts drawer head: [search] ..... Bank Accounts ..... [✕], like My Plans: no + here
