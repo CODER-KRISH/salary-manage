@@ -17,9 +17,9 @@ Each user logs in with a username and password and only sees their own plans, wh
 - Avatar menu (top right). Laptop: Profile, White / Dark Mode, Log Out.
   Phones: Profile, Create Plan, Add Account, White / Dark Mode, Log Out.
   Name, username, password and recovery code are changed on the Profile page
-- Bank accounts: several accounts per user, each with its Available Balance, On-Hold Amount, total Credits (CR + transfers in)
-  and total Debits (DR + transfers out). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
-  A debit or hold can't make the available balance negative, and a release can't exceed the amount on hold.
+- Bank accounts: several accounts per user, each with its Available Balance (everything in the account), On-Hold Amount and
+  Clear Balance (Available − On Hold: what can be used right now). Credits, debits, holds and releases are all entered by hand; nothing is created from plans.
+  A debit or hold can't make the clear balance negative, and a release can't exceed the amount on hold.
   Amounts can have paise (up to 2 decimals, e.g. ₹6,700.89) and every bank amount is shown with 2 decimals
   With two or more accounts, **Add Entry** also offers **Transfer** between your own accounts
   Click any transaction to see its details, edit it (pencil icon: type and amount, for a transfer only the amount)
@@ -32,7 +32,7 @@ Each user logs in with a username and password and only sees their own plans, wh
   older ones are **deleted permanently** and each account gets a locked **Opening Balance** (and **Opening Hold**, if money
   was on hold) dated 1 January of the oldest kept year, so no balance changes. Example: in 2027, all of 2025 is
   replaced by its closing balance. Plans are never deleted. Back up the database before 31 December to keep the old year
-  Phones: the four balances open with the **View** button, so the transactions get the screen
+  Phones: the header shows the Available Balance; all three open with the **View** button, so the transactions get the screen
   Desktop: **Plans** / **Accounts** links in the header. Phones: the **Plans / Accounts** tabs at the top of the ☰ drawer
 - Light and dark mode: follows your system setting by default; the sun/moon button switches it and remembers your choice
 - Compact phone layout: plans shown as salary chips, plan date next to the plan name
@@ -247,17 +247,18 @@ There is no automated test suite yet. After starting the app, go through this ch
     The search button at the top of the list filters accounts by name or balance. **Plans** in the header
     (phones: the **Plans** tab) returns to your plans. On phones **Add Entry** is just a **+** button.
 14. Click **Add Entry**, pick a type tile and enter an amount:
-    **+ Credit (CR)** ₹10,000 → Available ₹10,000, Total Credits ₹10,000.
-    **− Debit (DR)** ₹2,000 → Available ₹8,000, Total Debits ₹2,000.
-    **Place Hold** ₹3,000 → Available ₹5,000, On hold ₹3,000. **Release Hold** ₹1,000 → Available ₹6,000, On hold ₹2,000.
+    **+ Credit (CR)** ₹10,000 → Available ₹10,000, Clear ₹10,000.
+    **− Debit (DR)** ₹2,000 → Available ₹8,000, Clear ₹8,000.
+    **Place Hold** ₹3,000 → Available ₹8,000, On hold ₹3,000, Clear ₹5,000.
+    **Release Hold** ₹1,000 → Available ₹8,000, On hold ₹2,000, Clear ₹6,000.
     (Release Hold is greyed out while nothing is on hold.)
-15. Try a debit or hold above the available balance, a release above the amount on hold, or an amount of 0:
+15. Try a debit or hold above the clear balance, a release above the amount on hold, or an amount of 0:
     each is refused with a message and nothing changes.
 16. Switch to the other account: its balances are untouched. Log in as another user: they don't see these accounts.
 17. **Transfer:** with only one account the **Transfer** tile is not shown. Add a second account, open
-    **Add Entry** → **Transfer**, choose the **To Account** and an amount: the available balance moves from one
+    **Add Entry** → **Transfer**, choose the **To Account** and an amount: the money moves from one
     account to the other. The history shows "Transfer out" on one and "Transfer in" on the other; click it to see the other account.
-    A transfer above the available balance is refused. (A transfer in adds to Total Credits; a transfer out adds to Total Debits.)
+    A transfer above the clear balance is refused.
 18. **Delete:** click a transaction: its details open. **Delete Entry** → **Yes, Delete** removes it and every
     balance (and each "Bal ₹…" line) is recalculated. Deleting a transfer from either account also removes the
     other half from the other account. A delete that would push a balance below ₹0 at any point (e.g. the credit
@@ -329,11 +330,11 @@ password protection. Afterwards, put the new password in `DATABASE_URL` in `serv
 | POST | `/api/plans/delete` | Delete several plans at once: `{"ids": [1, 2, 3]}`; returns the ids that were deleted |
 | POST | `/api/plans/samples` | Import the example plan (₹14,800, dated 01-01-2026) unless it already exists |
 | GET / POST | `/api/accounts` | List the user's bank accounts with balances / add one: `{"name": "HDFC Salary"}` (starts at ₹0) |
-| GET | `/api/accounts/<id>` | One account: balances (`available`, `on_hold`, `credits`, `debits`) and its entries, newest first |
-| POST | `/api/accounts/<id>/transfer` | Move money to another of the user's accounts: `{"to_account_id": 2, "amount": 5000}`; refused above the available balance. Stored as a `TR_OUT` / `TR_IN` entry pair |
+| GET | `/api/accounts/<id>` | One account: balances (`available`, `on_hold`, `clear`, `credits`, `debits`) and its entries, newest first |
+| POST | `/api/accounts/<id>/transfer` | Move money to another of the user's accounts: `{"to_account_id": 2, "amount": 5000}`; refused above the clear balance. Stored as a `TR_OUT` / `TR_IN` entry pair |
 | PUT | `/api/accounts/<id>/entries/<entry_id>` | Edit an entry: `{"kind": "CR", "amount": 500}`. A transfer keeps its kind and changes in both accounts. Refused (409) if any balance would go below ₹0 in the history |
 | DELETE | `/api/accounts/<id>/entries/<entry_id>` | Delete an entry (a transfer together with its other half). Refused (409) if any balance would go below ₹0 in the history |
-| POST | `/api/accounts/<id>/entries` | Manual entry `{"kind": "CR" \| "DR" \| "HOLD" \| "RELEASE", "amount": 6700.89}` (rupees, up to 2 decimals); refused if it would make the available balance negative or release more than is on hold |
+| POST | `/api/accounts/<id>/entries` | Manual entry `{"kind": "CR" \| "DR" \| "HOLD" \| "RELEASE", "amount": 6700.89}` (rupees, up to 2 decimals); refused if it would make the clear balance negative or release more than is on hold |
 
 ## Deploy to Render
 

@@ -1642,7 +1642,8 @@ function parseMoney(text) {
 
 // A user can have several accounts. Every credit (CR), debit (DR), hold and release is entered
 // by hand; the server computes the balances from those entries and refuses anything that would
-// make the available balance negative (no overdraft).
+// make the clear balance negative (no overdraft).
+// Available = everything in the account; clear = available - on hold, what can be used right now.
 
 let accounts = [];          // the user's accounts with their balances
 let currentAccount = null;  // selected account, with its entries
@@ -1787,12 +1788,11 @@ function renderAccounts() {
   const acc = currentAccount;
   detail.style.setProperty("--bank", bankColor(acc.name));
   $("account-name").textContent = acc.name;
-  // Net balance = everything in the account, the amount on hold included.
-  const net = (toPaise(acc.available) + toPaise(acc.on_hold)) / 100;
   // Long figures (lakhs, crores) get a smaller font so they fit the tile instead of being cut off.
   [
-    ["strip-net", net], ["strip-available", acc.available], ["strip-hold", acc.on_hold],
-    ["bal-available", acc.available], ["bal-hold", acc.on_hold], ["bal-cr", acc.credits], ["bal-dr", acc.debits],
+    ["strip-available", acc.available], ["strip-hold", acc.on_hold], ["strip-clear", acc.clear],
+    ["bal-available", acc.available], ["bal-hold", acc.on_hold], ["bal-clear", acc.clear],
+    ["head-available", acc.available],
   ].forEach(([id, value]) => {
     const text = formatMoney(value);
     $(id).textContent = text;
@@ -1800,12 +1800,12 @@ function renderAccounts() {
     $(id).classList.toggle("longer", text.length > 14);
   });
 
-  // Available balance after each entry, worked out from the oldest entry forward.
-  const AVAILABLE_CHANGE = { CR: 1, TR_IN: 1, RELEASE: 1, OPENING: 1, DR: -1, TR_OUT: -1, HOLD: -1, OP_HOLD: -1 };
+  // Clear balance (usable money) after each entry, worked out from the oldest entry forward.
+  const CLEAR_CHANGE = { CR: 1, TR_IN: 1, RELEASE: 1, OPENING: 1, DR: -1, TR_OUT: -1, HOLD: -1, OP_HOLD: -1 };
   const balanceAfter = new Map();
   let running = 0;
   [...acc.entries].reverse().forEach((entry) => {
-    running += AVAILABLE_CHANGE[entry.kind] * toPaise(entry.amount); // whole paise: no 0.1 + 0.2 drift
+    running += CLEAR_CHANGE[entry.kind] * toPaise(entry.amount); // whole paise: no 0.1 + 0.2 drift
     balanceAfter.set(entry.id, running / 100);
   });
 
@@ -1855,7 +1855,7 @@ function renderAccounts() {
           "td",
           { className: "num entry-amount " + type.className },
           type.sign + formatMoney(entry.amount),
-          el("span", { className: "entry-balance", textContent: `Bal ${formatMoney(balanceAfter.get(entry.id))}` })
+          el("span", { className: "entry-balance" }, "Bal ", el("span", { textContent: formatMoney(balanceAfter.get(entry.id)) }))
         )
       );
     row.setAttribute("role", "button");
@@ -1872,7 +1872,7 @@ function renderAccounts() {
   updateEntrySelection();
 }
 
-// Phones: the four balances sit in a popup behind the View button, so the transactions get the
+// Phones: the three balances sit in a popup behind the View button, so the transactions get the
 // screen. Wider screens: on the page, above the transactions.
 const balancesDialog = $("balances-dialog");
 
@@ -1986,10 +1986,10 @@ function entryHint(kind) {
   }
   if (!kind) return "Choose a type above.";
   if (kind === "CR") return `Adds to the available balance (now ${formatMoney(currentAccount.available)}).`;
-  if (kind === "DR") return `At most the available balance: ${formatMoney(currentAccount.available)}.`;
-  if (kind === "HOLD") return `Moves money out of the available balance. At most ${formatMoney(currentAccount.available)}.`;
-  if (kind === "TRANSFER") return `Moves money from ${currentAccount.name} to the account above. At most ${formatMoney(currentAccount.available)}.`;
-  return `Moves money back to the available balance. At most ${formatMoney(currentAccount.on_hold)} (on hold).`;
+  if (kind === "DR") return `At most the clear balance: ${formatMoney(currentAccount.clear)}.`;
+  if (kind === "HOLD") return `Sets money aside: it leaves the clear balance. At most ${formatMoney(currentAccount.clear)}.`;
+  if (kind === "TRANSFER") return `Moves money from ${currentAccount.name} to the account above. At most ${formatMoney(currentAccount.clear)}.`;
+  return `Moves money back to the clear balance. At most ${formatMoney(currentAccount.on_hold)} (on hold).`;
 }
 
 function openEntryDialog(entry = null) {
@@ -2055,12 +2055,12 @@ $("entry-form").addEventListener("submit", async (event) => {
   if (editingEntry) return submitEntryEdit(form, editingEntry, kind, amount);
   // Same checks as the server, so the message shows without a round trip.
   const limit = ["DR", "HOLD", "TRANSFER"].includes(kind)
-    ? currentAccount.available
+    ? currentAccount.clear
     : kind === "RELEASE" ? currentAccount.on_hold : Infinity;
   if (amount > limit) {
     setError(form, kind === "RELEASE"
       ? `Only ${formatMoney(limit)} is on hold.`
-      : `That is more than the available balance (${formatMoney(limit)}).`);
+      : `That is more than the clear balance (${formatMoney(limit)}).`);
     form.amount.focus();
     return;
   }
@@ -2122,7 +2122,7 @@ async function submitTransfer(form, amount) {
 // ---------- Filter transactions ----------
 // Works on the entries already loaded. Dates are local "yyyy-mm-dd" days, like the ones shown in
 // the table; either end can be left open. No kinds ticked = every type.
-// Credit includes transfers in and Debit includes transfers out, like the account's totals.
+// Credit includes transfers in and Debit includes transfers out.
 // Deleting several entries at once is only offered while a filter is on: every row then has a checkbox.
 const FILTER_KIND = { TR_IN: "CR", TR_OUT: "DR" };
 const emptyFilter = () => ({ from: null, to: null, kinds: [] });
@@ -2567,7 +2567,7 @@ function openEntryDetail(entry, balance) {
   const rows = [
     ["Account", currentAccount.name],
     ["Date & Time", dateTime],
-    ["Balance After", formatMoney(balance)],
+    ["Clear Balance After", formatMoney(balance)],
   ];
   if (type.locked) {
     const year = Number(when.toLocaleDateString("en-US", { year: "numeric", timeZone: "Asia/Kolkata" })) - 1;

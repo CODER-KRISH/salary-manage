@@ -95,10 +95,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS bank_accounts_user_name_idx ON bank_accounts (
 
 -- Everything that changes an account's balances, all entered by hand by the user:
 --   CR = credit (money in), DR = debit (money out),
---   HOLD = move money from available to on hold, RELEASE = move it back.
+--   HOLD = set money aside (it stays in the account but can't be used), RELEASE = make it usable again.
 -- Balances are always computed from these rows:
 --   on hold   = HOLD - RELEASE
---   available = CR - DR - on hold
+--   available = CR - DR             (everything in the account)
+--   clear     = available - on hold (usable right now)
 CREATE TABLE IF NOT EXISTS bank_entries (
   id         SERIAL PRIMARY KEY,
   account_id INTEGER     NOT NULL REFERENCES bank_accounts (id) ON DELETE CASCADE,
@@ -110,13 +111,13 @@ CREATE INDEX IF NOT EXISTS bank_entries_account_id_idx ON bank_entries (account_
 
 -- Transfers between two of the user's own accounts: a pair of entries, TR_OUT on the account the
 -- money leaves and TR_IN on the one it arrives in. counterpart_id is the other account.
---   available = CR + TR_IN - DR - TR_OUT - on hold   (CR / DR totals stay the manual entries only)
+--   available = CR + TR_IN - DR - TR_OUT   (CR / DR totals stay the manual entries only)
 ALTER TABLE bank_entries ADD COLUMN IF NOT EXISTS counterpart_id INTEGER REFERENCES bank_accounts (id) ON DELETE SET NULL;
 ALTER TABLE bank_entries DROP CONSTRAINT IF EXISTS bank_entries_kind_check;
 ALTER TABLE bank_entries ADD CONSTRAINT bank_entries_kind_check
   CHECK (kind IN ('CR', 'DR', 'HOLD', 'RELEASE', 'TR_OUT', 'TR_IN', 'OPENING', 'OP_HOLD'));
 -- OPENING / OP_HOLD: written by the server when old years are deleted (see carry_forward in app.py).
--- They hold the closing net balance and the amount on hold of the deleted years.
+-- They hold the closing available balance and the amount on hold of the deleted years.
 
 -- The two halves of a transfer point at each other, so deleting one deletes the other.
 -- Transfers made before this column existed are paired up once: same accounts (swapped),

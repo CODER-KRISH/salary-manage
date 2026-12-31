@@ -794,7 +794,8 @@ def import_samples():
 # Every credit, debit, hold and release is entered by hand; nothing is generated from plans.
 # Balances are computed from the entries, so they always match the recorded history:
 #   on hold = HOLD + OP_HOLD - RELEASE,  credits = CR + TR_IN + OPENING,  debits = DR + TR_OUT,
-#   available = credits - debits - on hold.
+#   available = credits - debits (everything in the account, the amount on hold included),
+#   clear = available - on hold (what can be used right now).
 # OPENING / OP_HOLD stand in for the deleted years (see carry_forward).
 # A transfer between two of the user's accounts is a TR_OUT / TR_IN pair.
 
@@ -852,8 +853,9 @@ def balances(db, account_id):
     credits = row["credits"] + row["transfers_in"] + row["opening"]
     debits = row["debits"] + row["transfers_out"]
     return {
-        "available": credits - debits - on_hold,
+        "available": credits - debits,
         "on_hold": on_hold,
+        "clear": credits - debits - on_hold,
         "credits": credits,
         "debits": debits,
         "transfers_in": row["transfers_in"],
@@ -904,8 +906,8 @@ def carry_forward(db, user_id, now=None):
                 (account["id"], cutoff),
             ).fetchall()
             on_hold = sum(HOLD_CHANGE.get(e["kind"], 0) * e["amount"] for e in deleted)
-            net = sum(AVAILABLE_CHANGE[e["kind"]] * e["amount"] for e in deleted) + on_hold
-            for kind, amount in (("OPENING", net), ("OP_HOLD", on_hold)):
+            available = sum(AVAILABLE_CHANGE.get(e["kind"], 0) * e["amount"] for e in deleted)
+            for kind, amount in (("OPENING", available), ("OP_HOLD", on_hold)):
                 if amount:
                     db.execute(
                         "INSERT INTO bank_entries (account_id, kind, amount, created_at) VALUES (%s, %s, %s, %s)",
@@ -992,11 +994,11 @@ def add_entry(account_id):
     with db.transaction():
         owned_account(db, account_id, lock=True)
         current = balances(db, account_id)
-        # No overdraft: a debit or hold may not take the available balance below zero.
-        if kind == "DR" and amount > current["available"]:
-            raise ApiError(f"Debit is more than the available balance ({rupees(current['available'])}).")
-        if kind == "HOLD" and amount > current["available"]:
-            raise ApiError(f"Hold is more than the available balance ({rupees(current['available'])}).")
+        # No overdraft: a debit or hold may not take the clear balance below zero.
+        if kind == "DR" and amount > current["clear"]:
+            raise ApiError(f"Debit is more than the clear balance ({rupees(current['clear'])}).")
+        if kind == "HOLD" and amount > current["clear"]:
+            raise ApiError(f"Hold is more than the clear balance ({rupees(current['clear'])}).")
         if kind == "RELEASE" and amount > current["on_hold"]:
             raise ApiError(f"Release is more than the amount on hold ({rupees(current['on_hold'])}).")
         db.execute("INSERT INTO bank_entries (account_id, kind, amount) VALUES (%s, %s, %s)",
@@ -1007,7 +1009,7 @@ def add_entry(account_id):
 @app.post("/api/accounts/<int:account_id>/transfer")
 @login_required
 def transfer(account_id):
-    """Move money from this account's available balance to another of the user's accounts."""
+    """Move money from this account's clear balance to another of the user's accounts."""
     data = json_body()
     to_id = data.get("to_account_id")
     if isinstance(to_id, bool) or not isinstance(to_id, int):
@@ -1021,9 +1023,9 @@ def transfer(account_id):
         # Lock both accounts, always in id order, so two opposite transfers can't deadlock.
         for acc_id in sorted((account_id, to_id)):
             owned_account(db, acc_id, lock=True)
-        available = balances(db, account_id)["available"]
-        if amount > available:
-            raise ApiError(f"Transfer is more than the available balance ({rupees(available)}).")
+        clear = balances(db, account_id)["clear"]
+        if amount > clear:
+            raise ApiError(f"Transfer is more than the clear balance ({rupees(clear)}).")
         insert = """INSERT INTO bank_entries (account_id, kind, amount, counterpart_id, pair_id)
                     VALUES (%s, %s, %s, %s, %s) RETURNING id"""
         out_id = db.execute(insert, (account_id, "TR_OUT", amount, to_id, None)).fetchone()["id"]
@@ -1033,13 +1035,13 @@ def transfer(account_id):
 
 
 # How each kind of entry changes the available balance and the amount on hold.
-AVAILABLE_CHANGE = {"CR": 1, "TR_IN": 1, "RELEASE": 1, "OPENING": 1,
-                    "DR": -1, "TR_OUT": -1, "HOLD": -1, "OP_HOLD": -1}
+# (A hold or release leaves the available balance as it is; only the clear balance moves.)
+AVAILABLE_CHANGE = {"CR": 1, "TR_IN": 1, "OPENING": 1, "DR": -1, "TR_OUT": -1}
 HOLD_CHANGE = {"HOLD": 1, "OP_HOLD": 1, "RELEASE": -1}
 
 
 def history_stays_valid(db, account_id, removed_ids=()):
-    """True if, without `removed_ids`, the account's available balance and amount on hold
+    """True if, without `removed_ids`, the account's clear balance and amount on hold
     never go below zero at any point in its history (no overdraft, never)."""
     rows = db.execute(
         "SELECT id, kind, amount FROM bank_entries WHERE account_id = %s ORDER BY created_at, id", (account_id,)
@@ -1048,9 +1050,9 @@ def history_stays_valid(db, account_id, removed_ids=()):
     for row in rows:
         if row["id"] in removed_ids:
             continue
-        available += AVAILABLE_CHANGE[row["kind"]] * row["amount"]
+        available += AVAILABLE_CHANGE.get(row["kind"], 0) * row["amount"]
         on_hold += HOLD_CHANGE.get(row["kind"], 0) * row["amount"]
-        if available < 0 or on_hold < 0:
+        if available - on_hold < 0 or on_hold < 0:
             return False
     return True
 
@@ -1128,7 +1130,7 @@ def update_entry(account_id, entry_id):
         for acc_id in sorted(affected):
             if not history_stays_valid(db, acc_id):
                 raise ApiError(
-                    f"Can't save this change: the available balance or amount on hold of {names[acc_id]} "
+                    f"Can't save this change: the clear balance or amount on hold of {names[acc_id]} "
                     "would go below ₹0 at some point in its history.",
                     409,
                 )
